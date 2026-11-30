@@ -1,0 +1,648 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 00:21:07 +0300
+Subject: [PATCH 326/340] Meridian: JsonlProcess, a long-lived child that
+ speaks JSON lines (Pi over RPC)
+
+---
+ chrome/browser/meridian/BUILD.gn              |   4 +
+ chrome/browser/meridian/ai/jsonl_process.cc   | 392 ++++++++++++++++++
+ chrome/browser/meridian/ai/jsonl_process.h    |  59 +++
+ .../meridian/ai/jsonl_process_unittest.cc     | 132 ++++++
+ 4 files changed, 587 insertions(+)
+ create mode 100644 chrome/browser/meridian/ai/jsonl_process.cc
+ create mode 100644 chrome/browser/meridian/ai/jsonl_process.h
+ create mode 100644 chrome/browser/meridian/ai/jsonl_process_unittest.cc
+
+diff --git a/chrome/browser/meridian/BUILD.gn b/chrome/browser/meridian/BUILD.gn
+index 55c05b87ec..689dc275cb 100644
+--- a/chrome/browser/meridian/BUILD.gn
++++ b/chrome/browser/meridian/BUILD.gn
+@@ -164,6 +164,8 @@ source_set("ai_providers") {
+     "ai/accounts.h",
+     "ai/cli_versions.cc",
+     "ai/cli_versions.h",
++    "ai/jsonl_process.cc",
++    "ai/jsonl_process.h",
+     "ai/process_runner.cc",
+     "ai/process_runner.h",
+     "ai/providers.cc",
+@@ -590,6 +592,7 @@ test("meridian_unittests") {
+     "ai/accounts_unittest.cc",
+     "ai/chats_unittest.cc",
+     "ai/cli_versions_unittest.cc",
++    "ai/jsonl_process_unittest.cc",
+     "ai/page_text_unittest.cc",
+     "ai/process_runner_unittest.cc",
+     "ai/providers_unittest.cc",
+@@ -626,6 +629,7 @@ test("meridian_unittests") {
+     "//components/sessions",
+     "//net",
+     "//sql",
++    "//testing/gmock",
+     "//testing/gtest",
+     "//third_party/boringssl",
+     "//url",
+diff --git a/chrome/browser/meridian/ai/jsonl_process.cc b/chrome/browser/meridian/ai/jsonl_process.cc
+new file mode 100644
+index 0000000000..6d6fcd0046
+--- /dev/null
++++ b/chrome/browser/meridian/ai/jsonl_process.cc
+@@ -0,0 +1,392 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/meridian/ai/jsonl_process.h"
++
++#include <string>
++#include <utility>
++
++#include "base/files/file_util.h"
++#include "base/files/scoped_file.h"
++#include "base/functional/bind.h"
++#include "base/location.h"
++#include "base/memory/scoped_refptr.h"
++#include "base/process/launch.h"
++#include "base/process/process.h"
++#include "base/synchronization/lock.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/task/task_traits.h"
++#include "base/task/thread_pool.h"
++#include "base/threading/platform_thread.h"
++#include "base/threading/scoped_blocking_call.h"
++#include "base/time/time.h"
++#include "build/build_config.h"
++
++#if !BUILDFLAG(IS_WIN)
++#include <errno.h>
++#include <fcntl.h>
++#include <poll.h>
++#include <signal.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++#include <algorithm>
++#include <array>
++#include <optional>
++
++#include "base/posix/eintr_wrapper.h"
++#endif
++
++namespace meridian::ai {
++
++#if !BUILDFLAG(IS_WIN)
++namespace {
++
++// The first 8 KB of stderr goes to OnExit.
++constexpr size_t kStderrLimit = 8192;
++// After SIGTERM, how long the group gets before SIGKILL.
++constexpr base::TimeDelta kGrace = base::Seconds(2);
++// The reader's poll tick; it also bounds how long a Send() line waits
++// before the pipe is polled for writing.
++constexpr int kPollMs = 100;
++// While reaping: how often to look at the child.
++constexpr base::TimeDelta kReapTick = base::Milliseconds(50);
++
++void SetNonBlocking(int fd) {
++  int flags = fcntl(fd, F_GETFL);
++  if (flags != -1) {
++    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
++  }
++}
++
++}  // namespace
++#endif  // !BUILDFLAG(IS_WIN)
++
++#if !BUILDFLAG(IS_WIN)
++// The child and its pipes, shared between the owner sequence and the reader
++// thread: Send() and Stop() talk to it under `lock_`, the reader thread owns
++// the fds and reaps the child.
++class JsonlProcess::Core : public base::RefCountedThreadSafe<Core> {
++ public:
++  Core(base::Process process,
++       base::ScopedFD in_write,
++       base::ScopedFD out_read,
++       base::ScopedFD err_read)
++      : process_(std::move(process)),
++        in_write_(std::move(in_write)),
++        out_read_(std::move(out_read)),
++        err_read_(std::move(err_read)) {}
++
++  // Appends to the pending write buffer. False once the child is gone — or
++  // Stop() is killing it.
++  bool QueueWrite(const std::string& data) {
++    base::AutoLock lock(lock_);
++    if (stop_ || gone_) {
++      return false;
++    }
++    pending_.append(data);
++    return true;
++  }
++
++  // SIGTERM to the process group (the loop sees this within one poll tick),
++  // SIGKILL after the grace period. OnExit still runs.
++  void RequestStop() {
++    base::AutoLock lock(lock_);
++    stop_ = true;
++  }
++
++  // Runs on a thread-pool MAY_BLOCK task until the child is reaped; every
++  // finished stdout line and then the exit are posted to `task_runner`
++  // through `owner` (a weak pointer, so nothing arrives after the
++  // JsonlProcess is gone).
++  void ReadLoop(base::WeakPtr<JsonlProcess> owner,
++                scoped_refptr<base::SequencedTaskRunner> task_runner) {
++    base::ScopedBlockingCall blocking(FROM_HERE, base::BlockingType::MAY_BLOCK);
++    // stdout so far, cut only on '\n'.
++    std::string partial;
++    // The first 8 KB of stderr.
++    std::string stderr_tail;
++    bool killed = false;
++    std::optional<base::TimeTicks> kill_at;
++    const pid_t group = process_.Pid();
++    std::array<char, 65536> buffer;
++
++    while (out_read_.is_valid() || err_read_.is_valid()) {
++      if (!killed) {
++        base::AutoLock lock(lock_);
++        if (stop_) {
++          killed = true;
++          kill(-group, SIGTERM);
++          kill_at = base::TimeTicks::Now() + kGrace;
++        }
++      }
++      if (kill_at && base::TimeTicks::Now() > *kill_at) {
++        kill(-group, SIGKILL);
++        kill_at.reset();
++      }
++      bool has_pending;
++      {
++        base::AutoLock lock(lock_);
++        has_pending = !pending_.empty();
++      }
++      std::array<pollfd, 3> fds{};
++      nfds_t count = 0;
++      int out_index = -1, err_index = -1, in_index = -1;
++      if (out_read_.is_valid()) {
++        out_index = count;
++        fds[count++] = {out_read_.get(), POLLIN, 0};
++      }
++      if (err_read_.is_valid()) {
++        err_index = count;
++        fds[count++] = {err_read_.get(), POLLIN, 0};
++      }
++      // The write end is polled only with something to write, or poll()
++      // would return busy on a writable pipe.
++      if (in_write_.is_valid() && has_pending) {
++        in_index = count;
++        fds[count++] = {in_write_.get(), POLLOUT, 0};
++      }
++      if (HANDLE_EINTR(poll(fds.data(), count, kPollMs)) <= 0) {
++        continue;
++      }
++      // stdout: cut on '\n' and hand over every finished line. A '\r' right
++      // before the LF is dropped; U+2028/U+2029 (and any other CR) stay
++      // inside the line.
++      if (out_index >= 0 && fds[out_index].revents) {
++        ssize_t n =
++            HANDLE_EINTR(read(out_read_.get(), buffer.data(), buffer.size()));
++        if (n == 0 || (n < 0 && errno != EAGAIN)) {
++          out_read_.reset();
++        } else if (n > 0) {
++          partial.append(buffer.data(), static_cast<size_t>(n));
++          for (;;) {
++            size_t pos = partial.find('\n');
++            if (pos == std::string::npos) {
++              break;
++            }
++            std::string line(partial, 0, pos);
++            if (!line.empty() && line.back() == '\r') {
++              line.pop_back();
++            }
++            partial.erase(0, pos + 1);
++            task_runner->PostTask(
++                FROM_HERE,
++                base::BindOnce(&JsonlProcess::OnLinePosted, owner,
++                               std::move(line)));
++          }
++        }
++      }
++      // stderr: keep the first 8 KB for OnExit.
++      if (err_index >= 0 && fds[err_index].revents) {
++        ssize_t n =
++            HANDLE_EINTR(read(err_read_.get(), buffer.data(), buffer.size()));
++        if (n == 0 || (n < 0 && errno != EAGAIN)) {
++          err_read_.reset();
++        } else if (n > 0 && stderr_tail.size() < kStderrLimit) {
++          stderr_tail.append(
++              buffer.data(),
++              std::min(static_cast<size_t>(n), kStderrLimit - stderr_tail.size()));
++        }
++      }
++      // stdin: the pending writes, when the pipe takes them.
++      if (in_index >= 0 && fds[in_index].revents) {
++        base::AutoLock lock(lock_);
++        if (fds[in_index].revents & (POLLERR | POLLHUP)) {
++          in_write_.reset();
++          gone_ = true;
++        } else if (!pending_.empty()) {
++          ssize_t n = HANDLE_EINTR(
++              write(in_write_.get(), pending_.data(), pending_.size()));
++          if (n > 0) {
++            pending_.erase(0, static_cast<size_t>(n));
++          }
++          if (n < 0 && errno != EAGAIN) {
++            in_write_.reset();
++            gone_ = true;
++          }
++        }
++      }
++    }
++    {
++      base::AutoLock lock(lock_);
++      in_write_.reset();
++      gone_ = true;
++    }
++    // A last line without its LF is delivered at EOF, before the exit.
++    if (!partial.empty()) {
++      task_runner->PostTask(
++          FROM_HERE,
++          base::BindOnce(&JsonlProcess::OnLinePosted, owner,
++                         std::move(partial)));
++    }
++    const int code = Reap();
++    task_runner->PostTask(
++        FROM_HERE,
++        base::BindOnce(&JsonlProcess::OnExitPosted, owner, code,
++                       std::move(stderr_tail)));
++  }
++
++ private:
++  friend class base::RefCountedThreadSafe<Core>;
++  ~Core() = default;
++
++  // Waits for the child; SIGKILLs the group if it overstays the grace
++  // period (a grandchild may be holding the pipes). A child killed by a
++  // signal reports 128 + the signal, so OnExit can tell "stopped" apart
++  // from a real exit code.
++  // REVIEW-ME: I assume OnExit should report a signal-killed child as
++  // 128 + signal (the shell convention, e.g. 143 for SIGTERM) rather than
++  // base::Process's -1 — is that what task 6's "Pi stopped (code N)" shows?
++  int Reap() {
++    const pid_t pid = process_.Pid();
++    int status = 0;
++    const base::TimeTicks deadline = base::TimeTicks::Now() + kGrace;
++    for (;;) {
++      const pid_t got = HANDLE_EINTR(waitpid(pid, &status, WNOHANG));
++      if (got == pid) {
++        break;
++      }
++      if (got < 0) {
++        return -1;  // The child is not ours to wait for anymore.
++      }
++      if (base::TimeTicks::Now() > deadline) {
++        kill(-pid, SIGKILL);
++        HANDLE_EINTR(waitpid(pid, &status, 0));
++        break;
++      }
++      base::PlatformThread::Sleep(kReapTick);
++    }
++    if (WIFEXITED(status)) {
++      return WEXITSTATUS(status);
++    }
++    if (WIFSIGNALED(status)) {
++      return 128 + WTERMSIG(status);
++    }
++    return -1;
++  }
++
++  // Guarded by `lock_`:
++  // The lines Send() queued; the loop writes them when the pipe can take
++  // them.
++  std::string pending_;
++  // Stop() was called: Send() is closed, the loop kills the group.
++  bool stop_ = false;
++  // The loop saw the child go (write end broken, or the pipes drained and
++  // the child reaped): Send() is closed.
++  bool gone_ = false;
++
++  base::Lock lock_;
++  // Reader thread only:
++  base::Process process_;
++  base::ScopedFD in_write_;
++  base::ScopedFD out_read_;
++  base::ScopedFD err_read_;
++};
++#endif  // !BUILDFLAG(IS_WIN)
++
++std::unique_ptr<JsonlProcess> JsonlProcess::Start(const ProcessSpec& spec,
++                                                  OnLine on_line,
++                                                  OnExit on_exit) {
++#if BUILDFLAG(IS_WIN)
++  return nullptr;
++#else
++  if (spec.argv.empty()) {
++    return nullptr;
++  }
++  scoped_refptr<base::SequencedTaskRunner> task_runner =
++      base::SequencedTaskRunner::GetCurrentDefault();
++  if (!task_runner) {
++    return nullptr;
++  }
++
++  base::ScopedFD in_read, in_write, out_read, out_write, err_read, err_write;
++  if (!base::CreatePipe(&in_read, &in_write) ||
++      !base::CreatePipe(&out_read, &out_write) ||
++      !base::CreatePipe(&err_read, &err_write)) {
++    return nullptr;
++  }
++  base::LaunchOptions options;
++  options.fds_to_remap = {{in_read.get(), STDIN_FILENO},
++                          {out_write.get(), STDOUT_FILENO},
++                          {err_write.get(), STDERR_FILENO}};
++  options.clear_environment = true;
++  for (const auto& [name, value] : spec.env) {
++    options.environment[name] = value;
++  }
++  if (!spec.cwd.empty()) {
++    options.current_directory = base::FilePath(spec.cwd);
++  }
++  options.new_process_group = true;
++#if BUILDFLAG(IS_MAC)
++  // Privacy prompts (if the CLI touches protected folders) name the CLI, not
++  // Meridian.
++  options.disclaim_responsibility = true;
++#endif
++  base::Process process = base::LaunchProcess(spec.argv, options);
++  in_read.reset();
++  out_write.reset();
++  err_write.reset();
++  if (!process.IsValid()) {
++    return nullptr;
++  }
++
++  SetNonBlocking(in_write.get());
++  SetNonBlocking(out_read.get());
++  SetNonBlocking(err_read.get());
++  auto core = base::MakeRefCounted<Core>(
++      std::move(process), std::move(in_write), std::move(out_read),
++      std::move(err_read));
++  std::unique_ptr<JsonlProcess> process_object(
++      new JsonlProcess(core, std::move(on_line), std::move(on_exit)));
++  base::ThreadPool::PostTask(
++      FROM_HERE,
++      // The loop must outlive shutdown's task skipping long enough to kill
++      // and reap the child, without blocking shutdown on it.
++      {base::MayBlock(), base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
++      base::BindOnce(&Core::ReadLoop, std::move(core),
++                     process_object->weak_factory_.GetWeakPtr(), task_runner));
++  return process_object;
++#endif  // BUILDFLAG(IS_WIN)
++}
++
++JsonlProcess::JsonlProcess(scoped_refptr<Core> core,
++                           OnLine on_line,
++                           OnExit on_exit)
++    : core_(std::move(core)),
++      on_line_(std::move(on_line)),
++      on_exit_(std::move(on_exit)) {}
++
++JsonlProcess::~JsonlProcess() {
++  Stop();
++}
++
++bool JsonlProcess::Send(std::string line) {
++  if (!core_) {
++    return false;
++  }
++#if BUILDFLAG(IS_WIN)
++  return false;  // No Core on Windows: Start() never made one.
++#else
++  line.push_back('\n');
++  return core_->QueueWrite(line);
++#endif
++}
++
++void JsonlProcess::Stop() {
++#if !BUILDFLAG(IS_WIN)
++  if (core_) {
++    core_->RequestStop();
++  }
++#endif
++}
++
++void JsonlProcess::OnLinePosted(std::string line) {
++  on_line_.Run(line);
++}
++
++void JsonlProcess::OnExitPosted(int code, std::string stderr_tail) {
++  std::move(on_exit_).Run(code, std::move(stderr_tail));
++}
++
++}  // namespace meridian::ai
+diff --git a/chrome/browser/meridian/ai/jsonl_process.h b/chrome/browser/meridian/ai/jsonl_process.h
+new file mode 100644
+index 0000000000..d484aa4fa5
+--- /dev/null
++++ b/chrome/browser/meridian/ai/jsonl_process.h
+@@ -0,0 +1,59 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_MERIDIAN_AI_JSONL_PROCESS_H_
++#define CHROME_BROWSER_MERIDIAN_AI_JSONL_PROCESS_H_
++
++#include <memory>
++#include <string>
++
++#include "base/functional/callback.h"
++#include "base/memory/ref_counted.h"
++#include "base/memory/weak_ptr.h"
++#include "chrome/browser/meridian/ai/process_runner.h"
++
++namespace meridian::ai {
++
++// A long-lived child speaking JSON lines on stdout and stdin (pi --mode rpc):
++// one JSON object per line, LF-terminated.
++class JsonlProcess {
++ public:
++  using OnLine = base::RepeatingCallback<void(std::string line)>;
++  using OnExit = base::OnceCallback<void(int code, std::string stderr_tail)>;
++
++  // Null when the child couldn't start; on Windows always null (no RunProcess
++  // there either). `spec.timeout`, `stdin_text` and `max_output` are unused.
++  // Calls back on the sequence Start() was called from; may itself run there.
++  static std::unique_ptr<JsonlProcess> Start(const ProcessSpec& spec,
++                                             OnLine on_line,
++                                             OnExit on_exit);
++
++  ~JsonlProcess();  // Stop()
++
++  // Appends \n. False once the child is gone.
++  bool Send(std::string line);
++
++  // SIGTERM to the process group, SIGKILL after 2 s. OnExit still runs.
++  void Stop();
++
++ private:
++  class Core;
++  JsonlProcess(scoped_refptr<Core> core, OnLine on_line, OnExit on_exit);
++
++  void OnLinePosted(std::string line);
++  void OnExitPosted(int code, std::string stderr_tail);
++
++  // The child and its pipes, shared with the reader thread. A reference is
++  // bound into the posted task, so the loop outlives this object until it
++  // has drained the pipes and reaped the child.
++  scoped_refptr<Core> core_;
++  OnLine on_line_;
++  OnExit on_exit_;
++
++  base::WeakPtrFactory<JsonlProcess> weak_factory_{this};
++};
++
++}  // namespace meridian::ai
++
++#endif  // CHROME_BROWSER_MERIDIAN_AI_JSONL_PROCESS_H_
+diff --git a/chrome/browser/meridian/ai/jsonl_process_unittest.cc b/chrome/browser/meridian/ai/jsonl_process_unittest.cc
+new file mode 100644
+index 0000000000..305629b55f
+--- /dev/null
++++ b/chrome/browser/meridian/ai/jsonl_process_unittest.cc
+@@ -0,0 +1,132 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/meridian/ai/jsonl_process.h"
++
++#include <signal.h>
++
++#include <string>
++#include <vector>
++
++#include "base/functional/callback.h"
++#include "base/run_loop.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/test/bind.h"
++#include "base/test/task_environment.h"
++#include "base/time/time.h"
++#include "build/build_config.h"
++#include "chrome/browser/meridian/ai/process_runner.h"
++#include "testing/gmock/include/gmock/gmock.h"
++#include "testing/gtest/include/gtest/gtest.h"
++
++// JsonlProcess::Start has no Windows implementation (like RunProcess): the
++// process runner there works its own way, so these tests are POSIX only.
++#if !BUILDFLAG(IS_WIN)
++
++namespace meridian::ai {
++namespace {
++
++class JsonlProcessTest : public testing::Test {
++ protected:
++  void SetUp() override {
++    // The browser ignores SIGPIPE (content_main.cc: "we check the return
++    // value of write()"); a test binary doesn't, and one stray write to a
++    // dead child would take the whole run down.
++    signal(SIGPIPE, SIG_IGN);
++  }
++
++  // Pumps the main thread (where JsonlProcess calls back) until `cond()`
++  // holds, or 5 s pass — then the test's own expectations fail instead.
++  // A RunLoop can't be Run() again after Quit(), so every pump gets a fresh
++  // one; each is also bounded by a quit-closure so nothing can hang.
++  template <typename Cond>
++  void PumpUntil(Cond cond) {
++    const base::TimeTicks deadline = base::TimeTicks::Now() + base::Seconds(5);
++    while (!cond() && base::TimeTicks::Now() < deadline) {
++      base::RunLoop run_loop;
++      quit_ = run_loop.QuitClosure();
++      env_.GetMainThreadTaskRunner()->PostDelayedTask(
++          FROM_HERE, run_loop.QuitClosure(), base::Milliseconds(100));
++      run_loop.Run();
++      quit_.Reset();
++    }
++  }
++
++  void AwaitLines(size_t n) {
++    PumpUntil([this, n] { return lines_.size() >= n; });
++  }
++  void AwaitExit() { PumpUntil([this] { return code_ != -1; }); }
++
++  std::unique_ptr<JsonlProcess> Start(std::vector<std::string> argv) {
++    ProcessSpec spec;
++    spec.argv = std::move(argv);
++    return JsonlProcess::Start(
++        spec,
++        base::BindLambdaForTesting([this](std::string line) {
++          lines_.push_back(line);
++          if (quit_) {
++            quit_.Run();
++          }
++        }),
++        base::BindLambdaForTesting([this](int code, std::string tail) {
++          code_ = code;
++          stderr_ = std::move(tail);
++          if (quit_) {
++            quit_.Run();
++          }
++        }));
++  }
++
++  base::test::TaskEnvironment env_;
++  // The quit-closure of the current pump; valid only while the main thread
++  // is inside PumpUntil(), which is also the only thread the callbacks run
++  // on.
++  base::RepeatingClosure quit_;
++  std::vector<std::string> lines_;
++  int code_ = -1;
++  std::string stderr_;
++};
++
++TEST_F(JsonlProcessTest, EchoesWhatItIsSent) {
++  auto p = Start({"/bin/cat"});
++  ASSERT_TRUE(p);
++  EXPECT_TRUE(p->Send("one"));
++  EXPECT_TRUE(p->Send("{\"a\":1}"));
++  AwaitLines(2);
++  EXPECT_THAT(lines_, testing::ElementsAre("one", "{\"a\":1}"));
++  p->Stop();
++  AwaitExit();
++  EXPECT_FALSE(p->Send("late"));
++}
++
++TEST_F(JsonlProcessTest, BrokenLastLineAndCrLf) {
++  auto p = Start({"/bin/sh", "-c", "printf 'a\\r\\nb'; exit 3"});
++  ASSERT_TRUE(p);
++  AwaitExit();
++  EXPECT_THAT(lines_, testing::ElementsAre("a", "b"));
++  EXPECT_EQ(code_, 3);
++}
++
++TEST_F(JsonlProcessTest, StderrTailComesWithTheExit) {
++  auto p = Start({"/bin/sh", "-c", "echo boom >&2"});
++  ASSERT_TRUE(p);
++  AwaitExit();
++  EXPECT_EQ(code_, 0);
++  EXPECT_EQ(stderr_, "boom\n");
++}
++
++TEST_F(JsonlProcessTest, StopKillsTheGroup) {
++  auto p = Start({"/bin/sh", "-c", "sleep 100"});
++  ASSERT_TRUE(p);
++  p->Stop();
++  // Within the grace period: the 5 s deadline of AwaitExit fails it
++  // otherwise.
++  AwaitExit();
++  EXPECT_NE(code_, -1);
++}
++
++}  // namespace
++}  // namespace meridian::ai
++
++#endif  // !BUILDFLAG(IS_WIN)

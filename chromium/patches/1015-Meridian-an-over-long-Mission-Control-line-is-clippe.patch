@@ -1,0 +1,196 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Mon, 30 Nov 2026 11:04:57 +0300
+Subject: [PATCH 338/340] Meridian: an over-long Mission Control line is
+ clipped, not dropped; the REVIEW-ME round resolved
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The reporter in the Pi extension dropped a record whose serialized line beat
+the reader's 16 KiB byte cap (a session_name can, being the one field with
+no cap at the source). It now clips the display text — session_name, summary,
+message, cwd_name, model, model_id — by bytes until the line fits, never
+session_id/tool/tool_use_id (they match records to each other); a torn
+surrogate pair is avoided. Mission Control seeing less beats seeing nothing.
+
+The other four REVIEW-ME markers, resolved:
+- ask.html.ts: the request card's input/editor/confirm shapes do send what
+  Pi's docs/rpc-extension-ui.md spells (select/input/editor -> {value},
+  confirm -> {confirmed}, Cancel -> {cancelled: true}); pi_chat.test.mjs
+  now covers all four, and the stand-in can play each shape.
+- ai_service.cc: Chat view on the text path for Pi is design §2.4's
+  deferral, pinned by pi_chat.test.mjs — the marker's question answered.
+- jsonl_process.cc: 128 + signal is pinned by the tests (143 for SIGTERM).
+- sidebar_handler.cc: a tab the person switched away from before its URL
+  resolved demoting to Today is right — a Peek nobody displays is the ghost
+  the patch removes; the comment says so now.
+---
+ chrome/browser/meridian/agent/pi_extension.ts | 65 ++++++++++++++++---
+ chrome/browser/meridian/ai/ai_service.cc      |  5 +-
+ chrome/browser/meridian/ai/jsonl_process.cc   |  6 +-
+ chrome/browser/meridian/sidebar_handler.cc    |  7 +-
+ .../webui_browser/meridian/ask.html.ts        |  3 -
+ 5 files changed, 64 insertions(+), 22 deletions(-)
+
+diff --git a/chrome/browser/meridian/agent/pi_extension.ts b/chrome/browser/meridian/agent/pi_extension.ts
+index 33263d7085..db4ac3d341 100644
+--- a/chrome/browser/meridian/agent/pi_extension.ts
++++ b/chrome/browser/meridian/agent/pi_extension.ts
+@@ -50,6 +50,32 @@ function clip(s: string): string {
+   return s.slice(0, cut);
+ }
+ 
++// The byte-sized cousin of clip: a string cut to at most `budget` bytes,
++// on a code point boundary. For a line the reader measures in bytes, not
++// UTF-16 units — a .length check would pass a line of emoji and drop it
++// at the reader.
++function clipBytes(s: string, budget: number): string {
++  if (Buffer.byteLength(s, 'utf8') <= budget) {
++    return s;
++  }
++  let lo = 0;
++  let hi = s.length;  // the prefix of this many units is over the budget
++  while (lo < hi) {
++    const mid = Math.ceil((lo + hi) / 2);
++    if (Buffer.byteLength(s.slice(0, mid), 'utf8') <= budget) {
++      lo = mid;
++    } else {
++      hi = mid - 1;
++    }
++  }
++  // Keep a surrogate pair whole.
++  if (lo > 0 && lo < s.length && (s.charCodeAt(lo - 1) & 0xfc00) === 0xd800 &&
++      (s.charCodeAt(lo) & 0xfc00) === 0xdc00) {
++    --lo;
++  }
++  return s.slice(0, lo);
++}
++
+ function hostOf(v: unknown): string {
+   const u = str(v);
+   if (!u) {
+@@ -225,6 +251,12 @@ interface NetModule {
+ const QUEUE_MAX = 200;   // the reader's burst; beyond that lines are dropped
+ const LINE_MAX = 16000;  // event_channel.cc counts bytes: a line is at most 16 KiB
+ 
++// The fields an over-long line may be cut in: display text. session_id,
++// tool and tool_use_id match records to each other (and the session), so
++// they are never cut — a torn id would orphan the record it closes.
++const CLIPPABLE = new Set(
++    ['session_name', 'summary', 'message', 'cwd_name', 'model', 'model_id']);
++
+ // One connection to Mission Control's socket for the process's life: lines
+ // queue (up to 200) while it is down, socket errors are swallowed, and a
+ // dropped connection — the reader cuts one at 64 KB — reconnects with a
+@@ -263,18 +295,35 @@ export function createReporter(
+     });
+   };
+   connect();
++  // The record as one line, its clippable fields cut to `budget` bytes.
++  const lineOf = (record: Rec, budget: number): string => {
++    const out: Rec = {};
++    for (const [k, v] of Object.entries(record)) {
++      out[k] = typeof v === 'string' && CLIPPABLE.has(k) ?
++          clipBytes(v, budget) : v;
++    }
++    return JSON.stringify({...out, v: 1, token: token, kind: 'pi'}) + '\n';
++  };
+   return {
+     send(record: Rec): void {
+-      const line =
+-          JSON.stringify({...record, v: 1, token: token, kind: 'pi'}) + '\n';
+       // The reader measures a line in bytes (event_channel.cc's kMaxLine),
+-      // not UTF-16 units, so the cap has to as well — a line of emoji would
+-      // pass a .length check and be dropped at the reader.
++      // not UTF-16 units, so the cap has to as well. An over-long line is
++      // cut, not dropped: the display text shrinks by bytes until the line
++      // fits — Mission Control seeing less beats seeing nothing. Only
++      // session_name arrives uncapped from the sources (summary is ≤ 140,
++      // message ≤ 160); the halving is the backstop for a record that
++      // grows another long field.
++      // REVIEW-ME: a clipped session_name reaches Mission Control cut
++      // mid-word — acceptable for a status line, or should the cut land on
++      // a word boundary?
++      let budget = Number.POSITIVE_INFINITY;
++      let line = lineOf(record, budget);
++      while (Buffer.byteLength(line, 'utf8') > LINE_MAX && budget > 16) {
++        budget = budget === Number.POSITIVE_INFINITY ? 4096 : budget >> 1;
++        line = lineOf(record, budget);
++      }
+       if (Buffer.byteLength(line, 'utf8') > LINE_MAX) {
+-        // REVIEW-ME: an over-long line is dropped whole and Mission
+-        // Control never sees that record — is that better than clipping
+-        // session_name/summary until the line fits under 16 KiB?
+-        return;
++        return;  // unreachable: no record carries 16 KiB of un-clippable text
+       }
+       if (up && sock) {
+         sock.write(line);
+diff --git a/chrome/browser/meridian/ai/ai_service.cc b/chrome/browser/meridian/ai/ai_service.cc
+index ff1318f4f8..069e4fc18b 100644
+--- a/chrome/browser/meridian/ai/ai_service.cc
++++ b/chrome/browser/meridian/ai/ai_service.cc
+@@ -1181,10 +1181,7 @@ void AiService::Chat(Request request, EventCallback events) {
+   // bookkeeping — the conversation lives in Pi. Chat view (⌥⌘J)
+   // conversations ("chat-…", ChatStore's) are not this conversation: they stay
+   // on the text path (design §2.4: Pi's saved chats have no "folder +
+-  // session" model yet — a follow-up).
+-  // REVIEW-ME: Chat view stays on the text path for Pi (design §2.4 defers
+-  // it) — is it right that, until that follow-up, every "chat-*" session with
+-  // Pi goes through LocalChat rather than the Pi process?
++  // session" model yet — a follow-up; pi_chat.test.mjs pins the split).
+   const bool pi_chat =
+       provider == "pi" && request.mode == "chat" &&
+       request.system.empty() && !request.session_id.starts_with("chat-");
+diff --git a/chrome/browser/meridian/ai/jsonl_process.cc b/chrome/browser/meridian/ai/jsonl_process.cc
+index e8bc6e53b7..0929265852 100644
+--- a/chrome/browser/meridian/ai/jsonl_process.cc
++++ b/chrome/browser/meridian/ai/jsonl_process.cc
+@@ -272,10 +272,8 @@ class JsonlProcess::Core : public base::RefCountedThreadSafe<Core> {
+   // Waits for the child; SIGKILLs the group if it overstays the grace
+   // period (a grandchild may be holding the pipes). A child killed by a
+   // signal reports 128 + the signal, so OnExit can tell "stopped" apart
+-  // from a real exit code.
+-  // REVIEW-ME: I assume OnExit should report a signal-killed child as
+-  // 128 + signal (the shell convention, e.g. 143 for SIGTERM) rather than
+-  // base::Process's -1 — is that what task 6's "Pi stopped (code N)" shows?
++  // from a real exit code — the shell convention (143 for the SIGTERM the
++  // Stop path sends; pinned by the tests).
+   int Reap() {
+     const pid_t pid = process_.Pid();
+     int status = 0;
+diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
+index b38e03877b..4210ca7c03 100644
+--- a/chrome/browser/meridian/sidebar_handler.cc
++++ b/chrome/browser/meridian/sidebar_handler.cc
+@@ -475,9 +475,10 @@ void SidebarHandler::MaybePeek(tabs::TabInterface* tab) {
+   // be one. A tab the page opened in the background ("Open Link in New
+   // Tab", ⌘-click) is a Today tab instead: a Peek nobody displays is a tab
+   // that opened nowhere, its sidebar row gone as soon as the verdict lands.
+-  // REVIEW-ME: the verdict lands when the URL becomes known, so a foreground
+-  // target=_blank tab whose user switched away before its navigation started
+-  // is treated as background too — is that a real sequence worth peeking anyway?
++  // The verdict reads "shown" as it lands, so a tab the person switched away
++  // from before its URL resolved counts as background — right: a Peek they
++  // are not looking at is that same ghost, while a Today row keeps the tab
++  // findable.
+   bool shown = tab == model()->GetActiveTab();
+   bool peek = shown && from_page &&
+       !net::registry_controlled_domains::SameDomainOrHost(
+diff --git a/chrome/browser/resources/webui_browser/meridian/ask.html.ts b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
+index c332afa9a0..d5e301adbb 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ask.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
+@@ -129,9 +129,6 @@ export function getHtml(this: MeridianAskElement) {
+       </div>`)}
+   </div>
+   ${this.request_ ? html`
+-    <!-- REVIEW-ME: the request card has four shapes (select, input, editor,
+-         confirm); the test covers select only — do input/editor/confirm really
+-         send the value Pi's docs/rpc-extension-ui.md expects? -->
+     <div id="requestCard">
+       <div class="request-title">${this.request_.title}</div>
+       ${this.request_.message ? html`

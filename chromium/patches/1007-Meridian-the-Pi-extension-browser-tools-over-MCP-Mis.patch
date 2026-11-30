@@ -1,0 +1,391 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 15:06:22 +0300
+Subject: [PATCH 330/340] Meridian: the Pi extension (browser tools over MCP,
+ Mission Control status) ships in the binary
+
+---
+ chrome/browser/meridian/BUILD.gn              |   2 +
+ chrome/browser/meridian/agent/pi_extension.ts | 352 ++++++++++++++++++
+ 2 files changed, 354 insertions(+)
+ create mode 100644 chrome/browser/meridian/agent/pi_extension.ts
+
+diff --git a/chrome/browser/meridian/BUILD.gn b/chrome/browser/meridian/BUILD.gn
+index 689dc275cb..c2753c705a 100644
+--- a/chrome/browser/meridian/BUILD.gn
++++ b/chrome/browser/meridian/BUILD.gn
+@@ -254,12 +254,14 @@ action("agent_embed") {
+   inputs = [
+     "agent/agent_page.js",
+     "agent/agent_tools.json",
++    "agent/pi_extension.ts",
+   ]
+   outputs = [ "$target_gen_dir/agent/agent_embed.h" ]
+   args = [
+     rebase_path(outputs[0], root_build_dir),
+     "kAgentPageJs=" + rebase_path("agent/agent_page.js", root_build_dir),
+     "kAgentToolsJson=" + rebase_path("agent/agent_tools.json", root_build_dir),
++    "kPiExtensionTs=" + rebase_path("agent/pi_extension.ts", root_build_dir),
+   ]
+ }
+ 
+diff --git a/chrome/browser/meridian/agent/pi_extension.ts b/chrome/browser/meridian/agent/pi_extension.ts
+new file mode 100644
+index 0000000000..818ee7ac35
+--- /dev/null
++++ b/chrome/browser/meridian/agent/pi_extension.ts
+@@ -0,0 +1,352 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Meridian's extension for Pi (pi -e <this file>, Pi 1.7.0), embedded in the
++// binary and written to a private temp file when Meridian starts Pi: it
++// registers the Meridian MCP server — the browser tools — and reports the
++// session's status to Mission Control over its unix socket, in Claude's event
++// shapes so the Claude branch of MissionControl::OnHookEvent handles it. A
++// plain `pi` in a terminal has neither environment: nothing registers,
++// nothing reports, nothing breaks. Erasable TypeScript only — node tests
++// import this file straight through type stripping.
++
++import net from 'node:net';
++import path from 'node:path';
++
++type Rec = Record<string, unknown>;
++
++// ---------------------------------------------------------------- summarize
++
++// A second copy of pi_rpc.ts's summarizeTool (the Ask panel) and of
++// mission_hook.cc's Summarize (the Claude hook): the extension runs in Pi's
++// Node process, the panel in the WebUI, and no build unit sees both files.
++// "$ ls" for bash, the path for read/write/edit, "meridian › click" for an
++// MCP tool (+" · <host>" when args.url has one), else the name with "_" as
++// " ". Never longer than 140.
++
++const MAX_SUMMARY = 140;
++
++function obj(v: unknown): Rec {
++  return typeof v === 'object' && v !== null && !Array.isArray(v) ?
++      v as Rec :
++      {};
++}
++
++function str(v: unknown): string {
++  return typeof v === 'string' ? v : '';
++}
++
++// Never longer than 140, and never a torn surrogate pair.
++function clip(s: string): string {
++  if (s.length <= MAX_SUMMARY) {
++    return s;
++  }
++  let cut = MAX_SUMMARY;
++  while (cut > 0 && (s.charCodeAt(cut - 1) & 0xfc00) === 0xd800 &&
++      (s.charCodeAt(cut) & 0xfc00) === 0xdc00) {
++    --cut;
++  }
++  return s.slice(0, cut);
++}
++
++function hostOf(v: unknown): string {
++  const u = str(v);
++  if (!u) {
++    return '';
++  }
++  try {
++    return new URL(u).hostname;
++  } catch {
++    return '';
++  }
++}
++
++// A path under cwd is shown relative to it; anything else as it came.
++function pathOf(v: unknown, cwd: string): string {
++  const p = str(v);
++  return cwd && p.startsWith(cwd + '/') ? p.slice(cwd.length + 1) : p;
++}
++
++export function summarize(name: string, args: unknown, cwd = ''): string {
++  const a = obj(args);
++  let summary = '';
++  if (name === 'bash') {
++    const command = str(a['command']);
++    const nl = command.indexOf('\n');
++    const head = nl >= 0 ? command.slice(0, nl) : command;
++    summary = head ? '$ ' + head : '';
++  } else if (name === 'read' || name === 'write' || name === 'edit') {
++    summary = pathOf(a['path'], cwd);
++  } else if (name.startsWith('mcp__')) {
++    const rest = name.slice(5);
++    const sep = rest.indexOf('__');
++    if (sep > 0) {
++      // The server and the tool name stay as they are, the way
++      // mission_hook.cc summarizes them: "meridian › list_tabs".
++      summary = rest.slice(0, sep) + ' › ' + rest.slice(sep + 2);
++      const host = hostOf(a['url']);
++      if (host) {
++        summary += ' · ' + host;
++      }
++    }
++  }
++  return clip(summary || name.replace(/_/g, ' '));
++}
++
++// ---------------------------------------------------------------- events
++
++// Only set when there is something to set, like mission_hook.cc's SetIf
++// keeps empty strings out of the channel.
++function set(r: Rec, key: string, v: string): void {
++  if (v) {
++    r[key] = v;
++  }
++}
++
++function sessionIdOf(ctx: Rec): string {
++  const get = obj(ctx['sessionManager'])['getSessionId'];
++  return typeof get === 'function' ? str((get as () => unknown)()) : '';
++}
++
++function sessionNameOf(ctx: Rec): string {
++  const get = obj(ctx['sessionManager'])['getSessionName'];
++  return typeof get === 'function' ? str((get as () => unknown)()) : '';
++}
++
++function modelField(ctx: Rec, key: string): string {
++  return str(obj(ctx['model'])[key]);
++}
++
++// The error text of a failed tool call: the text blocks of result.content,
++// joined the way the panel joins them.
++function errorText(result: unknown): string {
++  const blocks = obj(result)['content'];
++  if (!Array.isArray(blocks)) {
++    return '';
++  }
++  let text = '';
++  for (const block of blocks) {
++    const b = obj(block);
++    const t = str(b['text']);
++    if (b['type'] === 'text' && t) {
++      text = text ? text + '\n' + t : t;
++    }
++  }
++  return text;
++}
++
++// One Pi event → Mission Control records, in Claude's shapes (the fields
++// mission_control.cc reads). Events not in the table report nothing;
++// before_agent_start reports two: the status and the prompt.
++export function claudeEvent(kind: string, event: unknown, ctx: unknown): Rec[] {
++  const e = obj(event);
++  const c = obj(ctx);
++  const out: Rec[] = [];
++  if (kind === 'session_start') {
++    const r: Rec = {event: 'SessionStart'};
++    set(r, 'session_id', sessionIdOf(c));
++    const cwd = str(c['cwd']);
++    set(r, 'cwd_name', cwd ? path.basename(cwd) : '');
++    set(r, 'model', modelField(c, 'name'));
++    out.push(r);
++  } else if (kind === 'session_info_changed' || kind === 'before_agent_start') {
++    const r: Rec = {event: 'Status'};
++    set(r, 'session_id', sessionIdOf(c));
++    set(r, 'session_name', sessionNameOf(c));
++    set(r, 'model', modelField(c, 'name'));
++    set(r, 'model_id', modelField(c, 'id'));
++    out.push(r);
++    if (kind === 'before_agent_start' && e['messageType'] === 'user') {
++      out.push({event: 'UserPromptSubmit'});
++    }
++  } else if (kind === 'tool_execution_start') {
++    const tool = str(e['toolName']);
++    out.push({
++      event: 'PreToolUse',
++      tool: tool,
++      summary: summarize(tool, e['args'], str(c['cwd'])),
++    });
++  } else if (kind === 'tool_execution_end') {
++    if (e['isError'] === true) {
++      const r: Rec = {event: 'PostToolUseFailure'};
++      // REVIEW-ME: mission_control.cc counts the error and marks the log
++      // entry only when the record carries error/tool/tool_use_id, and the
++      // plan pins this record to event+message alone — are failed Pi tools
++      // meant to stay uncounted?
++      set(r, 'message', errorText(e['result']).slice(0, 160));
++      out.push(r);
++    } else {
++      out.push({event: 'PostToolUse'});
++    }
++  } else if (kind === 'ui_prompt_start') {
++    // A question from an extension is not a permission request:
++    // notification_type elicitation_dialog shows its title (or "Waiting
++    // for you"), never "Needs permission".
++    const r: Rec = {event: 'Notification', notification_type: 'elicitation_dialog'};
++    set(r, 'message', str(e['title']));
++    out.push(r);
++  } else if (kind === 'agent_settled') {
++    const r: Rec = {event: 'Stop'};
++    if (e['aborted'] === true) {
++      r['message'] = 'Stopped';
++    }
++    out.push(r);
++  } else if (kind === 'session_before_compact') {
++    out.push({event: 'PreCompact'});
++  }
++  return out;
++}
++
++// ---------------------------------------------------------------- reporter
++
++type Reporter = {send(record: Rec): void; size(): number};
++
++interface SocketLike {
++  on(event: string, listener: (...args: unknown[]) => void): void;
++  write(data: string): boolean;
++  unref(): void;
++}
++
++interface NetModule {
++  createConnection(socketPath: string): SocketLike;
++}
++
++const QUEUE_MAX = 200;   // the reader's burst; beyond that lines are dropped
++const LINE_MAX = 16000;  // event_channel.h: a line is at most 16 KB
++
++// One connection to Mission Control's socket for the process's life: lines
++// queue (up to 200) while it is down, socket errors are swallowed, and a
++// dropped connection — the reader cuts one at 64 KB — reconnects with a
++// 100 ms → 2 s backoff. Everything is unref'd: a status reporter never
++// keeps Pi alive.
++export function createReporter(
++    netMod: NetModule, socketPath: string, token: string): Reporter {
++  const queue: string[] = [];
++  let sock: SocketLike|null = null;
++  let up = false;
++  let timer: ReturnType<typeof setTimeout>|null = null;
++  let delay = 100;
++  const connect = (): void => {
++    const s = netMod.createConnection(socketPath);
++    sock = s;
++    s.unref();
++    s.on('error', () => {});  // swallowed; 'close' retries
++    s.on('close', () => {
++      up = false;
++      sock = null;
++      if (!timer) {
++        timer = setTimeout(() => {
++          timer = null;
++          connect();
++        }, delay);
++        timer.unref();
++        delay = Math.min(delay * 2, 2000);
++      }
++    });
++    s.on('connect', () => {
++      up = true;
++      delay = 100;  // a good connection resets the backoff
++      for (const line of queue.splice(0)) {
++        s.write(line);
++      }
++    });
++  };
++  connect();
++  return {
++    send(record: Rec): void {
++      const line =
++          JSON.stringify({...record, v: 1, token: token, kind: 'pi'}) + '\n';
++      if (line.length > LINE_MAX) {
++        return;
++      }
++      if (up && sock) {
++        sock.write(line);
++        return;
++      }
++      if (queue.length < QUEUE_MAX) {
++        queue.push(line);
++      }
++    },
++    size(): number {
++      return queue.length;
++    },
++  };
++}
++
++// ---------------------------------------------------------------- the entry
++
++interface PiLike {
++  on(event: string, handler: (event: unknown, ctx: unknown) => void): void;
++  registerMcpServer(name: string, config: Rec): void;
++}
++
++const MCP_DESCRIPTION =
++    'Meridian browser: tabs, pages, clicks, typing, screenshots, JavaScript.';
++
++// The browser tools, when Meridian started Pi: MERIDIAN_MCP_COMMAND and
++// MERIDIAN_MCP_ARGS (a JSON array) say how to reach `Meridian --mcp-bridge`.
++// A server of the same name in the person's mcp.json takes precedence (a
++// Connect that points at the same command); a name another extension took
++// throws — swallowed here, so the status reporting still runs.
++export function registerMeridianMcp(pi: PiLike, env: Rec): void {
++  const command = str(env['MERIDIAN_MCP_COMMAND']);
++  const argsRaw = str(env['MERIDIAN_MCP_ARGS']);
++  let args: unknown = null;
++  try {
++    args = argsRaw ? JSON.parse(argsRaw) : null;
++  } catch {
++    args = null;
++  }
++  if (!command || !Array.isArray(args)) {
++    return;
++  }
++  try {
++    pi.registerMcpServer('meridian', {
++      command: command,
++      args: args as string[],
++      exposure: 'direct',
++      description: MCP_DESCRIPTION,
++    });
++  } catch {
++    // An invalid config, or the name is taken: the session goes on without
++    // the browser tools.
++  }
++}
++
++// The events the table maps; everything else Pi fires is not ours.
++const REPORTED = [
++  'session_start',
++  'session_info_changed',
++  'before_agent_start',
++  'tool_execution_start',
++  'tool_execution_end',
++  'ui_prompt_start',
++  'agent_settled',
++  'session_before_compact',
++];
++
++// The extension itself: browser tools over MCP when Meridian started us,
++// status to Mission Control when its socket and token are in the environment.
++export function meridianExtension(pi: PiLike): void {
++  const env = process.env as Rec;
++  registerMeridianMcp(pi, env);
++  let reporter: Reporter|null = null;
++  const socketPath = str(env['MERIDIAN_MISSION_SOCKET']);
++  const token = str(env['MERIDIAN_MISSION_TOKEN']);
++  if (socketPath && token) {
++    reporter = createReporter(net, socketPath, token);
++  }
++  for (const kind of REPORTED) {
++    pi.on(kind, (event: unknown, ctx: unknown) => {
++      if (!reporter) {
++        return;
++      }
++      for (const record of claudeEvent(kind, event, ctx)) {
++        reporter.send(record);
++      }
++    });
++  }
++}
++
++export default meridianExtension;

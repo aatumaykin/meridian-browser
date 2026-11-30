@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Mon, 30 Nov 2026 00:59:30 +0300
+Subject: [PATCH 336/340] Meridian: Pi in Ask (fixes from the real-Pi run)
+
+The extension read ctx.sessionManager.getSessionId()/getSessionName() by
+detaching the method and calling it bare: the real Pi's SessionManager
+methods read `this`, so every session_start/session_info_changed/
+before_agent_start handler threw "Cannot read properties of undefined
+(reading 'sessionId')" and Mission Control never heard the session. The
+stand-in's plain functions never used `this`, which is why only the
+opt-in run with the person's Pi found it. The methods are now called on
+the session manager object itself.
+---
+ chrome/browser/meridian/agent/pi_extension.ts | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/chrome/browser/meridian/agent/pi_extension.ts b/chrome/browser/meridian/agent/pi_extension.ts
+index bd6831b149..33263d7085 100644
+--- a/chrome/browser/meridian/agent/pi_extension.ts
++++ b/chrome/browser/meridian/agent/pi_extension.ts
+@@ -105,13 +105,18 @@ function set(r: Rec, key: string, v: string): void {
+ }
+ 
+ function sessionIdOf(ctx: Rec): string {
+-  const get = obj(ctx['sessionManager'])['getSessionId'];
+-  return typeof get === 'function' ? str((get as () => unknown)()) : '';
++  const sm = obj(ctx['sessionManager']);
++  const get = sm['getSessionId'];
++  // Called on the session manager: its methods read `this`, so a detached
++  // call throws in the real Pi (the stand-in's plain functions don't).
++  return typeof get === 'function' ? str(get.call(sm)) : '';
+ }
+ 
+ function sessionNameOf(ctx: Rec): string {
+-  const get = obj(ctx['sessionManager'])['getSessionName'];
+-  return typeof get === 'function' ? str((get as () => unknown)()) : '';
++  const sm = obj(ctx['sessionManager']);
++  const get = sm['getSessionName'];
++  // Same as getSessionId above: the method needs its object.
++  return typeof get === 'function' ? str(get.call(sm)) : '';
+ }
+ 
+ function modelField(ctx: Rec, key: string): string {

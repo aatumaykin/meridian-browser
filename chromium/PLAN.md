@@ -42,6 +42,7 @@ We ship one release, once everything below is done and covered by tests.
 | Shortcuts (all, customizable) | Meridian accelerator table + prefs; Settings → Shortcuts |
 | Downloads popover | Chromium download bubble, themed |
 | Settings | `chrome://settings` + a Meridian section (WebUI) |
+| UI in the person's language (ru first) | WebUI `i18n.ts` dictionaries + `t()` in every template; locale from the data source; a lint and an E2E test (`--lang=ru`) — see `chromium/I18N_DESIGN.md` |
 | Home / onboarding (personas, presets) | NTP replacement `chrome://meridian-home` |
 | Ad & tracker blocking | Chromium `subresource_filter` with EasyList/EasyPrivacy rulesets (no extension) |
 | Import from Arc (sidebar + cookies) | C++ importer: Arc's `StorableSidebar.json`; cookies re-encrypted from the Arc Safe Storage key (keychain prompt, warned beforehand) |
@@ -76,3 +77,6 @@ We ship one release, once everything below is done and covered by tests.
 4. MCP server + access policy + glow/activity; Ask/AI service, keys, vault.
 5. Local agents, Mission Control, Workbench, sandboxes, hubs.
 6. Updater, packaging, signing, release.
+7. Pi as a first-class agent (sidebar chat over RPC first, then Workbench, page DOM) and the UI in the
+   person's language — the designs are `chromium/PI_AGENT_DESIGN.md` and `chromium/I18N_DESIGN.md`; the
+   chat's plan is `chromium/plans/2026-11-28-pi-ask.md`, the i18n layer is a separate work after the chat.
