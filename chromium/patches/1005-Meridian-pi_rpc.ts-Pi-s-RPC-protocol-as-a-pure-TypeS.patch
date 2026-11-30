@@ -1,0 +1,774 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 01:05:13 +0300
+Subject: [PATCH 328/340] Meridian: pi_rpc.ts, Pi's RPC protocol as a pure
+ TypeScript module
+
+---
+ .../browser/resources/webui_browser/BUILD.gn  |   1 +
+ .../webui_browser/meridian/pi_rpc.ts          | 742 ++++++++++++++++++
+ 2 files changed, 743 insertions(+)
+ create mode 100644 chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
+
+diff --git a/chrome/browser/resources/webui_browser/BUILD.gn b/chrome/browser/resources/webui_browser/BUILD.gn
+index e7e51224ab..3c6a3078c1 100644
+--- a/chrome/browser/resources/webui_browser/BUILD.gn
++++ b/chrome/browser/resources/webui_browser/BUILD.gn
+@@ -33,6 +33,7 @@ build_webui("build") {
+     "meridian/archive.html.ts",
+     "meridian/ask.html.ts",
+     "meridian/ask.ts",
++    "meridian/pi_rpc.ts",
+     "meridian/tidy.html.ts",
+     "meridian/tidy.ts",
+     "meridian/menu.html.ts",
+diff --git a/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts b/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
+new file mode 100644
+index 0000000000..eb1e710538
+--- /dev/null
++++ b/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
+@@ -0,0 +1,742 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++// Pi's RPC protocol (pi --mode rpc, Pi 1.7.0) as a pure module: no Lit, no
++// mojo, no DOM, no imports. The browser stays a dumb pipe — C++ writes lines
++// to Pi's stdin and relays its stdout to the WebUI — so everything that
++// knows the protocol lives here: the JSONL framing, the command/response
++// correlation by id, and the reducer that turns one record into the state
++// the Ask panel shows (Pi's docs/rpc.md, docs/json.md, docs/rpc-commands.md,
++// docs/rpc-extension-ui.md). Erasable TypeScript only: node tests import
++// this file straight through type stripping.
++
++export interface PiModel {
++  id: string;
++  name: string;
++  provider: string;
++  reasoning: boolean;
++}
++
++export interface PiState {
++  sessionId: string;
++  sessionFile: string;
++  model: PiModel|null;
++  thinkingLevel: string;
++  thinkingLevels: string[];
++  models: PiModel[];
++  isStreaming: boolean;
++  isCompacting: boolean;
++}
++
++export interface PiToolCall {
++  id: string;
++  name: string;
++  summary: string;
++  done: boolean;
++  error: boolean;
++}
++
++export interface PiChatMessage {
++  role: 'user'|'assistant';
++  text: string;
++  thinking: string;
++  tools: PiToolCall[];
++  error: string;
++}
++
++export interface PiRequest {
++  id: string;
++  method: 'select'|'confirm'|'input'|'editor';
++  title: string;
++  message: string;
++  options: string[];
++  placeholder: string;
++  prefill: string;
++}
++
++export type PiStatus = 'opening'|'idle'|'working'|'waiting'|'compacting'|'exited';
++
++export interface PiChatState {
++  status: PiStatus;
++  messages: PiChatMessage[];
++  request: PiRequest|null;
++  state: PiState;
++  // What the last tool call does, while it runs.
++  working: string;
++  // Why Pi is not answering ("Pi stopped (code 3): …"). The process exit
++  // sets this, not any record.
++  error: string;
++  // An extension's notify or error, one line.
++  notice: string;
++}
++
++export function emptyState(): PiChatState {
++  return {
++    status: 'opening',
++    messages: [],
++    request: null,
++    state: {
++      sessionId: '',
++      sessionFile: '',
++      model: null,
++      thinkingLevel: '',
++      thinkingLevels: [],
++      models: [],
++      isStreaming: false,
++      isCompacting: false,
++    },
++    working: '',
++    error: '',
++    notice: '',
++  };
++}
++
++// ---------------------------------------------------------------- helpers
++
++type Rec = Record<string, unknown>;
++
++// Records come from JSON.parse: fields may be absent or of any type.
++function obj(v: unknown): Rec {
++  return typeof v === 'object' && v !== null && !Array.isArray(v) ?
++      v as Rec :
++      {};
++}
++
++function str(v: unknown): string {
++  return typeof v === 'string' ? v : '';
++}
++
++// Cuts records only on LF; a CR right before it is dropped; U+2028/U+2029
++// stay inside a line. What is left over is not a record yet.
++export function splitLines(buffer: string): {lines: string[]; rest: string} {
++  const lines: string[] = [];
++  let start = 0;
++  for (let i = 0; i < buffer.length; ++i) {
++    if (buffer.charCodeAt(i) === 10) {
++      const end = i > start && buffer.charCodeAt(i - 1) === 13 ? i - 1 : i;
++      lines.push(buffer.slice(start, end));
++      start = i + 1;
++    }
++  }
++  return {lines: lines, rest: buffer.slice(start)};
++}
++
++// A user message as the person typed it: a leading
++// <current_page …>…</current_page> block — the page text C++ appends to the
++// prompt for this turn — is removed.
++export function displayText(content: unknown): string {
++  let text = '';
++  if (typeof content === 'string') {
++    text = content;
++  } else if (Array.isArray(content)) {
++    for (const block of content) {
++      const b = obj(block);
++      if (b['type'] === 'text' && str(b['text'])) {
++        text = text ? text + '\n' + str(b['text']) : str(b['text']);
++      }
++    }
++  }
++  return text.replace(/^\s*<current_page[\s\S]*?<\/current_page>\s*/, '')
++      .trim();
++}
++
++const MAX_SUMMARY = 140;
++
++// Never longer than 140, and never a torn surrogate pair.
++function clip(s: string): string {
++  if (s.length <= MAX_SUMMARY) {
++    return s;
++  }
++  let cut = MAX_SUMMARY;
++  while (cut > 0 && (s.charCodeAt(cut - 1) & 0xfc00) === 0xd800 &&
++      (s.charCodeAt(cut) & 0xfc00) === 0xdc00) {
++    --cut;
++  }
++  return s.slice(0, cut);
++}
++
++function hostOf(v: unknown): string {
++  const u = str(v);
++  if (!u) {
++    return '';
++  }
++  try {
++    return new URL(u).hostname;
++  } catch {
++    return '';
++  }
++}
++
++// A path under cwd is shown relative to it; anything else as it came.
++function pathOf(v: unknown, cwd: string): string {
++  const p = str(v);
++  return cwd && p.startsWith(cwd + '/') ? p.slice(cwd.length + 1) : p;
++}
++
++// "$ ls -la" for bash, the path for read/write/edit, "meridian › click" for
++// mcp__meridian__click (+" · <host>" when args.url has one), else the name
++// with "_" as " ". Never longer than 140.
++export function summarizeTool(name: string, args: unknown, cwd = ''): string {
++  const a = obj(args);
++  let summary = '';
++  if (name === 'bash') {
++    const command = str(a['command']);
++    const nl = command.indexOf('\n');
++    const head = nl >= 0 ? command.slice(0, nl) : command;
++    summary = head ? '$ ' + head : '';
++  } else if (name === 'read' || name === 'write' || name === 'edit') {
++    summary = pathOf(a['path'], cwd);
++  } else if (name.startsWith('mcp__')) {
++    const rest = name.slice(5);
++    const sep = rest.indexOf('__');
++    if (sep > 0) {
++      // Underscores read as spaces, in both halves: "meridian › list tabs".
++      summary = rest.slice(0, sep).replace(/_/g, ' ') + ' › ' +
++          rest.slice(sep + 2).replace(/_/g, ' ');
++      const host = hostOf(a['url']);
++      if (host) {
++        summary += ' · ' + host;
++      }
++    }
++  }
++  return clip(summary || name.replace(/_/g, ' '));
++}
++
++// The line that answers a dialog request: {"type":"extension_ui_response",
++// "id",…}.
++export function requestResponse(
++    r: PiRequest,
++    answer: {value?: string, confirmed?: boolean, cancelled?: boolean}):
++    string {
++  return JSON.stringify({type: 'extension_ui_response', id: r.id, ...answer});
++}
++
++export function modelRef(m: PiModel): string {
++  return `${m.provider}/${m.id}`;
++}
++
++// ---------------------------------------------------------------- reducer
++
++function modelOf(v: unknown): PiModel|null {
++  const m = obj(v);
++  if (!Object.keys(m).length) {
++    return null;
++  }
++  return {
++    id: str(m['id']),
++    name: str(m['name']),
++    provider: str(m['provider']),
++    reasoning: m['reasoning'] === true,
++  };
++}
++
++function assistantMessage(): PiChatMessage {
++  return {role: 'assistant', text: '', thinking: '', tools: [], error: ''};
++}
++
++function userMessage(content: unknown): PiChatMessage {
++  return {
++    role: 'user',
++    text: displayText(content),
++    thinking: '',
++    tools: [],
++    error: '',
++  };
++}
++
++// A placeholder the stream is about to fill.
++function isEmptyAssistant(m: PiChatMessage): boolean {
++  return m.role === 'assistant' && !m.text && !m.thinking &&
++      m.tools.length === 0 && !m.error;
++}
++
++// The message a message_update or message_end applies to: the last one,
++// which the stream always made an assistant with message_start first.
++function withAssistant(messages: PiChatMessage[]):
++    {messages: PiChatMessage[], message: PiChatMessage} {
++  const last = messages[messages.length - 1];
++  if (last && last.role === 'assistant') {
++    return {messages: messages.slice(), message: last};
++  }
++  const m = assistantMessage();
++  return {messages: messages.concat([m]), message: m};
++}
++
++// What a completed message's content blocks say: the text and the thinking,
++// block by block, plus the tool calls it carries.
++function contentOf(content: unknown):
++    {text: string, thinking: string, calls: Rec[]} {
++  let text = '';
++  let thinking = '';
++  const calls: Rec[] = [];
++  const blocks = Array.isArray(content) ? content : [];
++  for (const block of blocks) {
++    const b = obj(block);
++    if (b['type'] === 'text') {
++      text = text ? text + '\n' + str(b['text']) : str(b['text']);
++    } else if (b['type'] === 'thinking') {
++      thinking =
++          thinking ? thinking + '\n' + str(b['thinking']) : str(b['thinking']);
++    } else if (b['type'] === 'toolCall') {
++      calls.push(b);
++    }
++  }
++  return {text: text, thinking: thinking, calls: calls};
++}
++
++// Marks the tool call with this id — done, and whether it failed. The calls
++// of every message are looked at, newest first: the result can trail the
++// message that called it.
++function markTool(
++    messages: PiChatMessage[], toolCallId: string, error: boolean):
++    PiChatMessage[] {
++  if (!toolCallId) {
++    return messages;
++  }
++  for (let i = messages.length - 1; i >= 0; --i) {
++    const m = messages[i];
++    if (!m || m.role !== 'assistant') {
++      continue;
++    }
++    for (let j = m.tools.length - 1; j >= 0; --j) {
++      const call = m.tools[j];
++      if (call && call.id === toolCallId) {
++        const tools = m.tools.slice();
++        tools[j] = {...call, done: true, error: error};
++        const next = messages.slice();
++        next[i] = {...m, tools: tools};
++        return next;
++      }
++    }
++  }
++  return messages;
++}
++
++// "<basename>: <error>" — which extension failed.
++function extensionError(r: Rec): string {
++  const p = str(r['extensionPath']);
++  const cut = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1;
++  const name = p.slice(cut);
++  const error = str(r['error']);
++  return name ? `${name}: ${error}` : error;
++}
++
++type RequestMethod = 'select'|'confirm'|'input'|'editor';
++
++function reduceExtensionUi(state: PiChatState, r: Rec): PiChatState {
++  const method = str(r['method']);
++  if (method === 'select' || method === 'confirm' || method === 'input' ||
++      method === 'editor') {
++    // A question from an extension: the panel shows it and waits.
++    const options: string[] = [];
++    if (Array.isArray(r['options'])) {
++      for (const o of r['options']) {
++        options.push(str(o));
++      }
++    }
++    return {
++      ...state,
++      request: {
++        id: str(r['id']),
++        method: method as RequestMethod,
++        title: str(r['title']),
++        message: str(r['message']),
++        options: options,
++        placeholder: str(r['placeholder']),
++        prefill: str(r['prefill']),
++      },
++      status: 'waiting',
++    };
++  }
++  if (method === 'notify') {
++    return {...state, notice: str(r['message'])};
++  }
++  if (method === 'setStatus') {
++    // A line an extension keeps while it works; an absent statusText clears.
++    return {...state, working: str(r['statusText'])};
++  }
++  return state;  // setWidget, setTitle, set_editor_text are not shown in v1.
++}
++
++function reduceMessageStart(state: PiChatState, r: Rec): PiChatState {
++  const msg = obj(r['message']);
++  const role = str(msg['role']);
++  if (role === 'user') {
++    // The user's message comes from the stream, not from the local send:
++    // every window shows the same conversation, and the assistant's
++    // placeholder follows it.
++    return {
++      ...state,
++      messages: state.messages.concat([
++        userMessage(msg['content']),
++        assistantMessage(),
++      ]),
++      status: 'working',
++    };
++  }
++  if (role === 'assistant') {
++    const last = state.messages[state.messages.length - 1];
++    const messages = last && isEmptyAssistant(last) ?
++        state.messages :
++        state.messages.concat([assistantMessage()]);
++    return {...state, messages: messages, status: 'working'};
++  }
++  return state;
++}
++
++// REVIEW-ME: message_end is not in the plan's reduce table, but json.md's
++// "Reconstruct streaming messages" replaces the whole partial message with
++// message_end.message — so text and thinking come from the final content and
++// toolCall blocks merge into the calls already streamed, keeping their
++// done/error. Is that the intended reading, and can a real message_end ever
++// arrive without the text a text_delta already delivered?
++function reduceMessageEnd(state: PiChatState, r: Rec): PiChatState {
++  const msg = obj(r['message']);
++  if (str(msg['role']) !== 'assistant') {
++    return state;  // the user's message was complete at message_start
++  }
++  const {messages, message} = withAssistant(state.messages);
++  const {text, thinking, calls} = contentOf(msg['content']);
++  const tools = message.tools.slice();
++  for (const call of calls) {
++    const id = str(call['id']);
++    let hit = false;
++    for (let j = 0; j < tools.length; ++j) {
++      const existing = tools[j];
++      if (existing && existing.id === id) {
++        const name = str(call['name']) || existing.name;
++        tools[j] = {
++          ...existing,
++          name: name,
++          summary: summarizeTool(name, call['arguments']),
++        };
++        hit = true;
++        break;
++      }
++    }
++    if (!hit) {
++      const name = str(call['name']);
++      tools.push({
++        id: id,
++        name: name,
++        summary: summarizeTool(name, call['arguments']),
++        done: false,
++        error: false,
++      });
++    }
++  }
++  const next = messages.slice();
++  next[next.length - 1] =
++      {...message, text: text, thinking: thinking, tools: tools};
++  return {...state, messages: next};
++}
++
++function reduceMessageUpdate(state: PiChatState, r: Rec): PiChatState {
++  const e = obj(r['assistantMessageEvent']);
++  const kind = str(e['type']);
++  if (kind === 'text_delta' || kind === 'thinking_delta') {
++    const delta = str(e['delta']);
++    const {messages, message} = withAssistant(state.messages);
++    const next = messages.slice();
++    next[next.length - 1] = kind === 'text_delta' ?
++        {...message, text: message.text + delta} :
++        {...message, thinking: message.thinking + delta};
++    return {...state, messages: next};
++  }
++  if (kind === 'toolcall_start') {
++    const name = str(e['toolName']);
++    const {messages, message} = withAssistant(state.messages);
++    const next = messages.slice();
++    next[next.length - 1] = {
++      ...message,
++      tools: message.tools.concat([{
++        id: str(e['id']),
++        name: name,
++        summary: summarizeTool(name, undefined),  // arguments come at the end
++        done: false,
++        error: false,
++      }]),
++    };
++    return {...state, messages: next};
++  }
++  if (kind === 'toolcall_end') {
++    // The complete ToolCall: the summary can finally use the arguments.
++    const call = obj(e['toolCall']);
++    const id = str(call['id']);
++    const {messages, message} = withAssistant(state.messages);
++    for (let j = message.tools.length - 1; j >= 0; --j) {
++      const existing = message.tools[j];
++      if (existing && existing.id === id) {
++        const tools = message.tools.slice();
++        tools[j] = {
++          ...existing,
++          summary: summarizeTool(existing.name, call['arguments']),
++        };
++        const next = messages.slice();
++        next[next.length - 1] = {...message, tools: tools};
++        return {...state, messages: next};
++      }
++    }
++    return state;
++  }
++  return state;
++}
++
++// The whole conversation at once — what a restart comes back to.
++function historyMessages(data: Rec): PiChatMessage[] {
++  const list = Array.isArray(data['messages']) ? data['messages'] : [];
++  let messages: PiChatMessage[] = [];
++  for (const m of list) {
++    const msg = obj(m);
++    const role = str(msg['role']);
++    if (role === 'user') {
++      messages = messages.concat([userMessage(msg['content'])]);
++    } else if (role === 'assistant') {
++      const {text, thinking, calls} = contentOf(msg['content']);
++      const tools: PiToolCall[] = calls.map((call) => {
++        const name = str(call['name']);
++        return {
++          id: str(call['id']),
++          name: name,
++          summary: summarizeTool(name, call['arguments']),
++          done: true,
++          error: false,
++        };
++      });
++      messages = messages.concat([
++        {
++          role: 'assistant',
++          text: text,
++          thinking: thinking,
++          tools: tools,
++          error: '',
++        },
++      ]);
++    } else if (role === 'toolResult') {
++      // Not a message of its own: it settles the tool call it belongs to.
++      messages =
++          markTool(messages, str(msg['toolCallId']), msg['isError'] === true);
++    }
++  }
++  return messages;
++}
++
++function reduceResponse(state: PiChatState, r: Rec): PiChatState {
++  const command = str(r['command']);
++  if (r['success'] === false) {
++    // The one failure the panel shows: a prompt Pi would not take ("already
++    // streaming") — an error on the message, never a hung panel.
++    if (command !== 'prompt') {
++      return state;
++    }
++    const error = str(r['error']);
++    const messages = state.messages.slice();
++    const last = messages[messages.length - 1];
++    if (last && last.role === 'assistant') {
++      messages[messages.length - 1] = {...last, error: error};
++    } else {
++      messages.push({...assistantMessage(), error: error});
++    }
++    return {...state, messages: messages, status: 'idle'};
++  }
++  const data = obj(r['data']);
++  if (command === 'get_state') {
++    return {
++      ...state,
++      state: {
++        ...state.state,
++        sessionId: str(data['sessionId']),
++        sessionFile: str(data['sessionFile']),
++        model: modelOf(data['model']),  // absent: no model selected
++        thinkingLevel: str(data['thinkingLevel']),
++        isStreaming: data['isStreaming'] === true,
++        isCompacting: data['isCompacting'] === true,
++      },
++    };
++  }
++  if (command === 'get_available_models') {
++    const models: PiModel[] = [];
++    const list = Array.isArray(data['models']) ? data['models'] : [];
++    for (const m of list) {
++      const model = modelOf(m);
++      if (model) {
++        models.push(model);
++      }
++    }
++    return {...state, state: {...state.state, models: models}};
++  }
++  if (command === 'get_available_thinking_levels') {
++    const levels =
++        Array.isArray(data['levels']) ? data['levels'].map((l) => str(l)) : [];
++    return {...state, state: {...state.state, thinkingLevels: levels}};
++  }
++  if (command === 'set_model') {
++    // The response's data is the full model object.
++    return {...state, state: {...state.state, model: modelOf(data)}};
++  }
++  if (command === 'get_messages') {
++    return {...state, messages: historyMessages(data)};
++  }
++  return state;
++}
++
++// One record — a response, a session event or an extension UI record — and
++// the state it leaves. Pure: the input state is never touched, and a record
++// with no rule changes nothing.
++export function reduce(state: PiChatState, record: unknown): PiChatState {
++  const r = obj(record);
++  const type = str(r['type']);
++  if (type === 'response') {
++    return reduceResponse(state, r);
++  }
++  switch (type) {
++    case 'agent_start':
++      // A question from an extension keeps its place while Pi runs on.
++      return {
++        ...state,
++        status: state.request ? 'waiting' : 'working',
++        working: '',
++      };
++    case 'agent_settled':
++      return {
++        ...state,
++        status: state.request ? 'waiting' : 'idle',
++        working: '',
++      };
++    case 'compaction_start':
++      return {...state, status: 'compacting'};
++    case 'compaction_end':
++      return {...state, status: 'idle'};
++    case 'message_start':
++      return reduceMessageStart(state, r);
++    case 'message_end':
++      return reduceMessageEnd(state, r);
++    case 'message_update':
++      return reduceMessageUpdate(state, r);
++    case 'tool_execution_start': {
++      const name = str(r['toolName']);
++      return {...state, working: summarizeTool(name, r['args'])};
++    }
++    case 'tool_execution_end': {
++      const messages =
++          markTool(state.messages, str(r['toolCallId']), r['isError'] === true);
++      return {...state, messages: messages, working: ''};
++    }
++    case 'extension_ui_request':
++      return reduceExtensionUi(state, r);
++    case 'extension_error':
++      return {...state, notice: extensionError(r)};
++  }
++  return state;
++}
++
++// ------------------------------------------------------------------ client
++
++interface Pending {
++  resolve: (data: unknown) => void;
++  reject: (error: Error) => void;
++}
++
++// Pi on the other side of a dumb pipe: lines in, lines out. Owns the framing
++// buffer, the commands in flight and the state the records build.
++export class PiRpc {
++  private send_: (line: string) => void;
++  private state_: PiChatState = emptyState();
++  private buffer_ = '';
++  private handlers_: ((state: PiChatState) => void)[] = [];
++  private pending_ = new Map<string, Pending>();
++
++  constructor(send: (line: string) => void) {
++    this.send_ = send;
++  }
++
++  // Called after every record, with the state it left.
++  onState(handler: (state: PiChatState) => void): void {
++    this.handlers_.push(handler);
++  }
++
++  // One parsed record: reduce it, tell the handlers, settle the command it
++  // answers.
++  private take(record: unknown): void {
++    this.state_ = reduce(this.state_, record);
++    for (const handler of this.handlers_) {
++      handler(this.state_);
++    }
++    const r = obj(record);
++    const id = r['id'];
++    if (typeof id !== 'string') {
++      return;
++    }
++    const pending = this.pending_.get(id);
++    if (!pending) {
++      return;
++    }
++    this.pending_.delete(id);
++    if (r['success'] === false) {
++      pending.reject(new Error(str(r['error']) || 'Pi RPC command failed'));
++    } else {
++      pending.resolve(r['data']);
++    }
++  }
++
++  // Pi's stdout as it arrives, in chunks of any size. Records are cut on LF
++  // (a CR before it is dropped); a buffer that already parses as a whole
++  // JSON object is a full record too, because the C++ side cuts stdout on LF
++  // and hands the line's text over without it. A line JSON.parse rejects is
++  // dropped, never thrown.
++  feed(chunk: string): void {
++    this.buffer_ += chunk;
++    const split = splitLines(this.buffer_);
++    this.buffer_ = split.rest;
++    for (const line of split.lines) {
++      let record: unknown;
++      try {
++        record = JSON.parse(line);
++      } catch {
++        continue;
++      }
++      this.take(record);
++    }
++    const tail = this.buffer_.trim();
++    if (tail.startsWith('{')) {
++      try {
++        const record: unknown = JSON.parse(tail);
++        this.buffer_ = '';
++        this.take(record);
++      } catch {
++        // Still streaming: the rest of the record is yet to come.
++      }
++    }
++  }
++
++  // Sends one command and resolves with its response's data; rejects when
++  // Pi answers success:false and when failAll() runs.
++  command<T = unknown>(
++      type: string, params?: Record<string, unknown>): Promise<T> {
++    const id = crypto.randomUUID();
++    const line = JSON.stringify({id: id, type: type, ...(params || {})}) + '\n';
++    return new Promise<T>((resolve, reject) => {
++      this.pending_.set(id, {
++        resolve: (data) => {
++          resolve(data as T);
++        },
++        reject: reject,
++      });
++      this.send_(line);
++    });
++  }
++
++  // Pi is gone: every command still in flight fails.
++  failAll(error: string): void {
++    const pending = Array.from(this.pending_.values());
++    this.pending_.clear();
++    for (const p of pending) {
++      p.reject(new Error(error));
++    }
++  }
++
++  state(): PiChatState {
++    return this.state_;
++  }
++}

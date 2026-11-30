@@ -1,0 +1,948 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 20:45:33 +0300
+Subject: [PATCH 333/340] Meridian: PiSessions, Pi over RPC for the Ask panel
+ (one conversation per profile, Mission Control node)
+
+---
+ chrome/browser/meridian/BUILD.gn              |   2 +
+ chrome/browser/meridian/ai/ai_service.cc      |  52 ++-
+ chrome/browser/meridian/ai/ai_service.h       |  10 +
+ chrome/browser/meridian/ai/pi_sessions.cc     | 380 ++++++++++++++++++
+ chrome/browser/meridian/ai/pi_sessions.h      | 123 ++++++
+ .../meridian/mission/mission_control.cc       |  11 +-
+ chrome/browser/meridian/prefs.cc              |   2 +
+ chrome/browser/meridian/prefs.h               |   4 +
+ chrome/browser/meridian/sidebar.mojom         |  14 +-
+ chrome/browser/meridian/sidebar_handler.cc    |  55 ++-
+ chrome/browser/meridian/sidebar_handler.h     |  10 +
+ 11 files changed, 637 insertions(+), 26 deletions(-)
+ create mode 100644 chrome/browser/meridian/ai/pi_sessions.cc
+ create mode 100644 chrome/browser/meridian/ai/pi_sessions.h
+
+diff --git a/chrome/browser/meridian/BUILD.gn b/chrome/browser/meridian/BUILD.gn
+index c2753c705a..17dbc6734f 100644
+--- a/chrome/browser/meridian/BUILD.gn
++++ b/chrome/browser/meridian/BUILD.gn
+@@ -378,6 +378,8 @@ source_set("meridian") {
+     "ai/local_agents.h",
+     "ai/page_fetcher.cc",
+     "ai/page_fetcher.h",
++    "ai/pi_sessions.cc",
++    "ai/pi_sessions.h",
+     "mission/event_channel.cc",
+     "mission/event_channel.h",
+     "mission/mission_control.cc",
+diff --git a/chrome/browser/meridian/ai/ai_service.cc b/chrome/browser/meridian/ai/ai_service.cc
+index a5c52fa5aa..60a551a27c 100644
+--- a/chrome/browser/meridian/ai/ai_service.cc
++++ b/chrome/browser/meridian/ai/ai_service.cc
+@@ -23,6 +23,7 @@
+ #include "chrome/browser/meridian/ai/chats.h"
+ #include "chrome/browser/meridian/ai/account_prefs.h"
+ #include "chrome/browser/meridian/ai/local_agents.h"
++#include "chrome/browser/meridian/ai/pi_sessions.h"
+ #include "chrome/browser/meridian/ai/providers.h"
+ #include "chrome/browser/meridian/ai/page_fetcher.h"
+ #include "chrome/browser/meridian/ai/tidy.h"
+@@ -227,6 +228,19 @@ std::string Friendly(int status, const std::string& body) {
+ 
+ }  // namespace
+ 
++std::string PageContext(const AiService::Request& request, size_t limit) {
++  if (request.page_text.empty()) {
++    return "";
++  }
++  std::string body = Neutralize(request.page_text);
++  if (body.size() > limit) {
++    body = body.substr(0, limit) +
++           "\n[Page text truncated: showing the first part only.]";
++  }
++  return "<current_page url=\"" + Attr(request.page_url) + "\" title=\"" +
++         Attr(request.page_title) + "\">\n" + body + "\n</current_page>\n\n";
++}
++
+ struct AiService::Session {
+   base::ListValue messages;
+   // The same conversation as plain text, for other AIs (and for Claude after
+@@ -389,7 +403,8 @@ AiService::AiService(Profile* profile)
+     : profile_(profile),
+       local_(std::make_unique<ai::LocalAgents>(profile)),
+       chats_(std::make_unique<ai::ChatStore>(
+-          profile->GetPath().AppendASCII("Meridian Chats.json"))) {
++          profile->GetPath().AppendASCII("Meridian Chats.json"))),
++      pi_(std::make_unique<ai::PiSessions>(this, profile)) {
+   // "Always" used to mean every AI: it stays for the one picked back then,
+   // and the others are asked about once.
+   PrefService* prefs = profile_->GetPrefs();
+@@ -1157,13 +1172,20 @@ void AiService::Chat(Request request, EventCallback events) {
+                                 : answers_with) +
+           ")",
+       events);
+-  // Mission Control sees the run (not the prompt or the answer).
+-  if (mission::MissionControl* mission =
+-          mission::MissionControlFactory::GetForProfile(profile_)) {
+-    mission->AssistantRunStart(id, std::string(GURL(request.page_url).host()));
+-  }
+   std::string provider =
+       request.provider.empty() ? CurrentProvider() : request.provider;
++  // Pi answers as a live process of its own (its Mission Control node stands
++  // in for the run): the page goes with the message, and no session
++  // bookkeeping — the conversation lives in Pi.
++  const bool pi_chat = provider == "pi" && request.mode == "chat" &&
++                        request.system.empty();
++  if (!pi_chat) {
++    // Mission Control sees the run (not the prompt or the answer).
++    if (mission::MissionControl* mission =
++            mission::MissionControlFactory::GetForProfile(profile_)) {
++      mission->AssistantRunStart(id, std::string(GURL(request.page_url).host()));
++    }
++  }
+   if (provider.empty()) {
+     const ai::Provider* signed_out = ai::FindProvider(SignedOutProvider());
+     session->events.Run(
+@@ -1176,6 +1198,11 @@ void AiService::Chat(Request request, EventCallback events) {
+                                    "model like Ollama."));
+     return;
+   }
++  if (pi_chat) {
++    pi_->Chat(request.space_id, PageContext(request, 60000) + request.text,
++              session->events);
++    return;
++  }
+   if (provider != "api") {
+     LocalChat(id, provider, request);
+     return;
+@@ -1259,17 +1286,7 @@ void AiService::LocalChat(const std::string& id,
+     turn.prompt += "<conversation_so_far>\n" + Neutralize(past) +
+                    "</conversation_so_far>\n\n";
+   }
+-  if (!request.page_text.empty()) {
+-    constexpr size_t kLimit = 60000;
+-    std::string body = Neutralize(request.page_text);
+-    if (body.size() > kLimit) {
+-      body = body.substr(0, kLimit) +
+-             "\n[Page text truncated: showing the first part only.]";
+-    }
+-    turn.prompt += "<current_page url=\"" + Attr(request.page_url) +
+-                   "\" title=\"" + Attr(request.page_title) + "\">\n" + body +
+-                   "\n</current_page>\n\n";
+-  }
++  turn.prompt += PageContext(request, 60000);
+   turn.prompt += request.text;
+   turn.system = request.system.empty() ? TextOnlySystem(request.mode)
+                                        : request.system;
+@@ -1484,6 +1501,7 @@ void AiService::Stop(const std::string& id) {
+   }
+   it->second->stopped = true;
+   it->second->stream.reset();
++  pi_->Stop();
+   local_->Stop(id);
+   Rewind(it->second->messages);
+   it->second->events.Run("done", "stopped");
+diff --git a/chrome/browser/meridian/ai/ai_service.h b/chrome/browser/meridian/ai/ai_service.h
+index ac827b1cdc..be11e13719 100644
+--- a/chrome/browser/meridian/ai/ai_service.h
++++ b/chrome/browser/meridian/ai/ai_service.h
+@@ -23,6 +23,7 @@
+ namespace meridian::ai {
+ class ChatStore;
+ class LocalAgents;
++class PiSessions;
+ struct TidyPlan;
+ struct TidyTab;
+ }
+@@ -124,6 +125,8 @@ class AiService : public KeyedService {
+   std::string DestinationOf(const std::string& provider) const;
+ 
+   ai::LocalAgents& local() { return *local_; }
++  // The Ask panel's Pi (one conversation and process per profile).
++  ai::PiSessions& pi() { return *pi_; }
+   // Chat view conversations.
+   ai::ChatStore& chats() { return *chats_; }
+ 
+@@ -200,9 +203,16 @@ class AiService : public KeyedService {
+   std::unique_ptr<network::SimpleURLLoader> key_check_;
+   std::unique_ptr<ai::LocalAgents> local_;
+   std::unique_ptr<ai::ChatStore> chats_;
++  std::unique_ptr<ai::PiSessions> pi_;
+   base::WeakPtrFactory<AiService> weak_factory_{this};
+ };
+ 
++// The page the person is looking at, as the agents get it:
++// <current_page url="…" title="…">…</current_page>\n\n, or "" when there
++// is none. `limit` caps the body; page text can't close or fake the wrapper
++// tags.
++std::string PageContext(const AiService::Request& request, size_t limit);
++
+ }  // namespace meridian
+ 
+ #endif  // CHROME_BROWSER_MERIDIAN_AI_AI_SERVICE_H_
+diff --git a/chrome/browser/meridian/ai/pi_sessions.cc b/chrome/browser/meridian/ai/pi_sessions.cc
+new file mode 100644
+index 0000000000..e352615fdc
+--- /dev/null
++++ b/chrome/browser/meridian/ai/pi_sessions.cc
+@@ -0,0 +1,380 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/meridian/ai/pi_sessions.h"
++
++#include <algorithm>
++#include <utility>
++
++#include "base/command_line.h"
++#include "base/files/file_util.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/location.h"
++#include "base/rand_util.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/task/task_traits.h"
++#include "base/task/thread_pool.h"
++#include "base/uuid.h"
++#include "base/values.h"
++#include "build/build_config.h"
++#include "chrome/browser/meridian/agent/agent_embed.h"  // generated
++#include "chrome/browser/meridian/ai/account_prefs.h"
++#include "chrome/browser/meridian/ai/accounts.h"
++#include "chrome/browser/meridian/ai/jsonl_process.h"
++#include "chrome/browser/meridian/ai/local_agents.h"
++#include "chrome/browser/meridian/ai/process_runner.h"
++#include "chrome/browser/meridian/mission/mission_control.h"
++#include "chrome/browser/meridian/mission/mission_control_factory.h"
++#include "chrome/browser/meridian/prefs.h"
++#include "chrome/browser/meridian/private_file.h"
++#include "chrome/browser/profiles/profile.h"
++#include "components/prefs/pref_service.h"
++
++namespace meridian::ai {
++
++namespace {
++
++// What the Ask panel's Pi is told it is.
++constexpr char kPreamble[] =
++    "You work in Meridian's Ask panel, beside the page the person is "
++    "reading. A message that starts with a <current_page> block carries the "
++    "text of that page. Meridian's browser tools are the mcp__meridian__ "
++    "tools: tabs, pages, clicks, typing, screenshots and JavaScript "
++    "(run_javascript reads and changes the page's DOM). Answer briefly, in "
++    "the person's language, and say what you did in the browser.";
++
++// The traits of the blocking half of a start: the login environment (a shell
++// the first time), the CLI lookup, temp files. The reply (starting the
++// process) must not hold up shutdown: a Pi started then is stopped right away
++// by the process teardown instead.
++constexpr base::TaskTraits kPrepareTraits = {
++    base::MayBlock(), base::WithBaseSyncPrimitives(),
++    base::TaskPriority::USER_VISIBLE,
++    base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN};
++
++}  // namespace
++
++PiSessions::PiSessions(AiService* ai, Profile* profile)
++    : profile_(profile) {}
++
++PiSessions::~PiSessions() {
++  // The process group is SIGTERMed by JsonlProcess's destructor; its exit
++  // callback is gone with this object, so the extension file is deleted
++  // here (the task outlives the service).
++  if (!ext_file_.empty()) {
++    base::ThreadPool::PostTask(
++        FROM_HERE, kPrepareTraits,
++        base::BindOnce(base::IgnoreResult(&base::DeleteFile), ext_file_));
++  }
++}
++
++void PiSessions::AddObserver(Observer* observer) {
++  observers_.AddObserver(observer);
++}
++
++void PiSessions::RemoveObserver(Observer* observer) {
++  observers_.RemoveObserver(observer);
++}
++
++void PiSessions::Open(const std::string& space_id,
++                      base::OnceCallback<void(std::string error)> done) {
++#if BUILDFLAG(IS_WIN)
++  std::move(done).Run("Pi in the sidebar is macOS only for now.");
++  return;
++#else
++  // The conversation: its id is fixed on the first start.
++  PrefService* prefs = profile_->GetPrefs();
++  chat_id_ = prefs->GetString(prefs::kPiChatId);
++  if (chat_id_.empty()) {
++    chat_id_ = base::Uuid::GenerateRandomV4().AsLowercaseString();
++    prefs->SetString(prefs::kPiChatId, chat_id_);
++  }
++  pi_session_id_ = prefs->GetString(prefs::kPiChatSessionId);
++  // Which account this space runs Pi as.
++  std::map<std::string, std::string> account_env =
++      AccountEnvForKind(profile_, space_id, "pi", nullptr);
++  // Already running as this space's account: nothing to start.
++  if (process_ && account_env_ == account_env) {
++    std::move(done).Run(std::string());
++    return;
++  }
++  // Running as another space's account: stop it, and start again on this
++  // one's, same conversation (OnExit picks the first waiting Open() up).
++  // REVIEW-ME: I assume a conversation continues on the same
++  // kPiChatSessionId when the space switches Pi's account — is that right,
++  // or should the new account start a fresh session (its sign-in state may
++  // not know the old one)?
++  if (process_) {
++    relaunch_ = true;
++    opening_.emplace_back(space_id, std::move(done));
++    process_->Stop();
++    return;
++  }
++  if (starting_ || relaunch_) {
++    opening_.emplace_back(space_id, std::move(done));
++    return;
++  }
++  starting_ = true;
++  account_env_ = std::move(account_env);
++  mission::MissionControl* mission =
++      mission::MissionControlFactory::GetForProfile(profile_);
++  if (!mission) {
++    starting_ = false;
++    opening_.emplace_back(space_id, std::move(done));
++    FinishOpens("Mission Control isn’t available here.");
++    return;
++  }
++  // The node's token and socket need the event channel listening.
++  mission->WhenChannelReady(base::BindOnce(
++      &PiSessions::OpenWhenReady, weak_factory_.GetWeakPtr(),
++      std::move(done)));
++#endif  // BUILDFLAG(IS_WIN)
++}
++
++void PiSessions::OpenWhenReady(
++    base::OnceCallback<void(std::string error)> done) {
++  mission::MissionControl* mission =
++      mission::MissionControlFactory::GetForProfile(profile_);
++  if (!mission) {
++    starting_ = false;
++    opening_.emplace_back(std::string(), std::move(done));
++    FinishOpens("Mission Control isn’t available here.");
++    return;
++  }
++  mission::MissionControl::Registration registration =
++      mission->RegisterTerminal("pi", "Sidebar chat", /*owner_tab=*/0);
++  token_ = registration.token;
++  node_id_ = registration.node_id;
++  // The environment: the browser tools (the extension reads these), then
++  // the node's token and socket; the login environment and the space's
++  // account are added by the blocking half.
++  std::map<std::string, std::string> env = registration.env;
++  env["MERIDIAN_MCP_COMMAND"] =
++      base::CommandLine::ForCurrentProcess()->GetProgram().AsUTF8Unsafe();
++  base::ListValue mcp_args;
++  mcp_args.Append("--mcp-bridge");
++  mcp_args.Append("--user-data-dir=" +
++                  profile_->GetPath().DirName().AsUTF8Unsafe());
++  env["MERIDIAN_MCP_ARGS"] = base::WriteJson(mcp_args).value_or("");
++  // The model picked for Pi in Settings, if any.
++  const std::string* model =
++      profile_->GetPrefs()->GetDict(prefs::kAiModels).FindString("pi");
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, kPrepareTraits,
++      base::BindOnce(&PiSessions::Prepare, profile_->GetPath(), chat_id_,
++                     pi_session_id_, model ? *model : std::string(),
++                     account_env_, std::move(env)),
++      base::BindOnce(&PiSessions::OnPrepared, weak_factory_.GetWeakPtr(),
++                     std::move(done)));
++}
++
++// static
++PiSessions::Prepared PiSessions::Prepare(
++    const base::FilePath& profile_path,
++    const std::string& chat_id,
++    const std::string& pi_session_id,
++    const std::string& model,
++    std::map<std::string, std::string> account_env,
++    std::map<std::string, std::string> env) {
++  Prepared out;
++  // The copy of Pi Meridian runs.
++  std::string cli = LocalAgents::FindCliBlocking("pi");
++  if (cli.empty()) {
++    out.error = "Pi isn’t installed.";
++    return out;
++  }
++  // The conversation's folder, its sessions in ./sessions.
++  base::FilePath chat_dir =
++      profile_path.AppendASCII("Pi Chats").AppendASCII(chat_id);
++  base::FilePath sessions = chat_dir.AppendASCII("sessions");
++  if (!base::CreateDirectory(chat_dir) || !base::CreateDirectory(sessions)) {
++    out.error = "Couldn’t create the conversation’s folder.";
++    return out;
++  }
++  MakePrivate(chat_dir, 0700);
++  MakePrivate(sessions, 0700);
++  // The extension: a private copy of what the binary ships, gone when the
++  // process exits.
++  base::FilePath dir;
++  if (!base::CreateNewTempDirectory(FILE_PATH_LITERAL("meridian-mcp-"),
++                                    &dir)) {
++    out.error = "Couldn’t create a folder for the extension.";
++    return out;
++  }
++  MakePrivate(dir, 0700);
++  base::FilePath file = dir.AppendUTF8(
++      "pi-" + base::HexEncodeLower(base::RandBytesAsVector(4)) + ".ts");
++  if (!base::WriteFile(file, kPiExtensionTs)) {
++    out.error = "Couldn’t write the extension.";
++    return out;
++  }
++  MakePrivate(file, 0600);
++  // The person's login environment, this space's account on top of it.
++  for (const auto& [name, value] : LoginEnvironment()) {
++    env[name] = value;
++  }
++  ApplyAccountEnv(account_env, env);
++  out.argv = {cli, "--mode", "rpc", "-e", file.AsUTF8Unsafe()};
++  if (!pi_session_id.empty()) {
++    out.argv.push_back("--session");
++    out.argv.push_back(pi_session_id);
++  } else {
++    out.argv.push_back("--session-id");
++    out.argv.push_back(chat_id);
++  }
++  out.argv.push_back("--session-dir");
++  out.argv.push_back(sessions.AsUTF8Unsafe());
++  out.argv.push_back("--append-system-prompt");
++  out.argv.push_back(kPreamble);
++  if (!model.empty()) {
++    out.argv.push_back("--model");
++    out.argv.push_back(model);
++  }
++  out.env = std::move(env);
++  out.cwd = chat_dir.AsUTF8Unsafe();
++  out.ext_file = file;
++  return out;
++}
++
++void PiSessions::OnPrepared(
++    base::OnceCallback<void(std::string error)> done,
++    Prepared prepared) {
++  starting_ = false;
++  // This Open() and any queued behind it all finish here: the callback
++  // must run on every path below, or Mojo treats the unanswered response
++  // as an interface error and closes the whole pipe.
++  opening_.emplace_back(std::string(), std::move(done));
++  mission::MissionControl* mission =
++      mission::MissionControlFactory::GetForProfile(profile_);
++  if (!prepared.error.empty()) {
++    if (mission) {
++      mission->TerminalExit(token_, node_id_, /*code=*/0, /*killed=*/true);
++    }
++    token_.clear();
++    node_id_.clear();
++    FinishOpens(prepared.error);
++    return;
++  }
++  ext_file_ = prepared.ext_file;
++  process_ = JsonlProcess::Start(
++      ProcessSpec{prepared.argv, prepared.env, prepared.cwd},
++      base::BindRepeating(&PiSessions::OnLine, weak_factory_.GetWeakPtr()),
++      base::BindOnce(&PiSessions::OnExit, weak_factory_.GetWeakPtr()));
++  if (!process_) {
++    if (!ext_file_.empty()) {
++      base::ThreadPool::PostTask(
++          FROM_HERE, kPrepareTraits,
++          base::BindOnce(base::IgnoreResult(&base::DeleteFile), ext_file_));
++      ext_file_.clear();
++    }
++    if (mission) {
++      mission->TerminalExit(token_, node_id_, /*code=*/0, /*killed=*/true);
++    }
++    token_.clear();
++    node_id_.clear();
++    FinishOpens("Couldn’t start Pi.");
++    return;
++  }
++  // The browser asks for the state itself: the answer says which session Pi
++  // is on, and the panel's first paint comes from it.
++  Send("{\"id\":\"state-" + base::NumberToString(++state_seq_) +
++       "\",\"type\":\"get_state\"}");
++  FinishOpens(std::string());
++}
++
++void PiSessions::FinishOpens(std::string error) {
++  for (auto& [space, done] : std::exchange(opening_, {})) {
++    std::move(done).Run(error);
++  }
++}
++
++void PiSessions::Chat(const std::string& space_id,
++                      std::string message,
++                      AiService::EventCallback events) {
++  Open(space_id,
++       base::BindOnce(
++           [](base::WeakPtr<PiSessions> self, std::string message,
++              AiService::EventCallback events, std::string error) {
++             if (!error.empty()) {
++               events.Run("error", error);
++               return;
++             }
++             if (!self) {
++               return;
++             }
++             base::DictValue command;
++             command.Set("id", "turn-" + base::NumberToString(++self->turn_));
++             command.Set("type", "prompt");
++             command.Set("message", message);
++             if (!self->Send(
++                     base::WriteJson(std::move(command)).value_or("{}"))) {
++               events.Run("error", "Pi isn’t running anymore.");
++             }
++           },
++           weak_factory_.GetWeakPtr(), std::move(message), events));
++}
++
++void PiSessions::Stop() {
++  // The conversation lives on: only the turn is aborted.
++  if (process_) {
++    Send("{\"type\":\"abort\"}");
++  }
++}
++
++bool PiSessions::Send(std::string line) {
++  return process_ && process_->Send(std::move(line));
++}
++
++void PiSessions::OnLine(std::string line) {
++  for (Observer& observer : observers_) {
++    observer.OnPiLine(line);
++  }
++  // Every get_state answer says which session Pi is on: what a resume (a
++  // restart, another window) needs.
++  std::optional<base::Value> value = base::JSONReader::Read(line, 0);
++  const base::DictValue* record = value ? value->GetIfDict() : nullptr;
++  const std::string* type = record ? record->FindString("type") : nullptr;
++  const std::string* command = record ? record->FindString("command") : nullptr;
++  const base::DictValue* data = record ? record->FindDict("data") : nullptr;
++  const std::string* session = data ? data->FindString("sessionId") : nullptr;
++  if (type && command && session && *type == "response" &&
++      *command == "get_state" && !session->empty() &&
++      *session != pi_session_id_) {
++    pi_session_id_ = *session;
++    profile_->GetPrefs()->SetString(prefs::kPiChatSessionId, *session);
++  }
++}
++
++void PiSessions::OnExit(int32_t code, std::string stderr_tail) {
++  // The extension file was ours alone.
++  if (!ext_file_.empty()) {
++    base::ThreadPool::PostTask(
++        FROM_HERE, kPrepareTraits,
++        base::BindOnce(base::IgnoreResult(&base::DeleteFile), ext_file_));
++    ext_file_.clear();
++  }
++  if (mission::MissionControl* mission =
++          mission::MissionControlFactory::GetForProfile(profile_)) {
++    mission->TerminalExit(token_, node_id_, code, /*killed=*/true);
++  }
++  token_.clear();
++  node_id_.clear();
++  process_.reset();
++  for (Observer& observer : observers_) {
++    observer.OnPiExit(code, std::move(stderr_tail));
++  }
++  // Stopped to run as another space's account: start it again, on the
++  // conversation it already has, with the first Open() that asked.
++  if (relaunch_ && !opening_.empty()) {
++    relaunch_ = false;
++    auto [space, done] = std::move(opening_.front());
++    opening_.erase(opening_.begin());
++    Open(space, std::move(done));
++  } else {
++    relaunch_ = false;
++  }
++}
++
++}  // namespace meridian::ai
+diff --git a/chrome/browser/meridian/ai/pi_sessions.h b/chrome/browser/meridian/ai/pi_sessions.h
+new file mode 100644
+index 0000000000..62c1d642f7
+--- /dev/null
++++ b/chrome/browser/meridian/ai/pi_sessions.h
+@@ -0,0 +1,123 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_MERIDIAN_AI_PI_SESSIONS_H_
++#define CHROME_BROWSER_MERIDIAN_AI_PI_SESSIONS_H_
++
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "base/files/file_path.h"
++#include "base/functional/callback.h"
++#include "base/observer_list.h"
++#include "base/observer_list_types.h"
++#include "chrome/browser/meridian/ai/ai_service.h"
++
++class Profile;
++
++namespace meridian::ai {
++
++class JsonlProcess;
++
++// Pi as the Ask panel's agent: one conversation and one process per profile.
++// The process speaks Pi's RPC mode (JSON lines on stdin and stdout); the
++// extension file from kPiExtensionTs gives it Meridian's browser tools, and
++// Mission Control shows it as a session node. The conversation's id is a pref
++// (kPiChatId); Pi's own session id in it (kPiChatSessionId) is updated from
++// every get_state answer, so a restart continues where it left off. A space
++// can switch the account Pi runs as (ai/account_prefs.h): the process then
++// restarts on the same conversation.
++class PiSessions {
++ public:
++  class Observer : public base::CheckedObserver {
++   public:
++    ~Observer() override = default;
++    // One stdout line of the Pi process (a JSON record).
++    virtual void OnPiLine(std::string line) = 0;
++    virtual void OnPiExit(int32_t code, std::string stderr_tail) = 0;
++  };
++
++  // `ai`: the service that owns this (whose sessions chat through it).
++  PiSessions(AiService* ai, Profile* profile);
++  PiSessions(const PiSessions&) = delete;
++  PiSessions& operator=(const PiSessions&) = delete;
++  ~PiSessions();
++
++  void AddObserver(Observer* observer);
++  void RemoveObserver(Observer* observer);
++  bool running() const { return process_ != nullptr; }
++  // Starts Pi unless it already runs as this space's account; `done` gets ""
++  // or why not.
++  void Open(const std::string& space_id,
++            base::OnceCallback<void(std::string error)> done);
++  // One turn: `message` as a `prompt` command. `events` gets "error" when Pi
++  // can't start.
++  void Chat(const std::string& space_id,
++            std::string message,
++            AiService::EventCallback events);
++  // `abort` while Pi runs (the process stays: the conversation continues).
++  void Stop();
++  // False when Pi isn't running.
++  bool Send(std::string line);
++
++ private:
++  // What the blocking preparation of a start worked out.
++  struct Prepared {
++    std::string error;  // "" = the start can go ahead
++    std::vector<std::string> argv;
++    std::map<std::string, std::string> env;
++    std::string cwd;
++    base::FilePath ext_file;  // deleted when the process exits
++  };
++
++  // Open() once the Mission Control channel listens (RegisterTerminal then).
++  void OpenWhenReady(base::OnceCallback<void(std::string error)> done);
++  // The blocking half (the CLI, the login environment, the files); the reply
++  // starts the process.
++  static Prepared Prepare(const base::FilePath& profile_path,
++                          const std::string& chat_id,
++                          const std::string& pi_session_id,
++                          const std::string& model,
++                          std::map<std::string, std::string> account_env,
++                          std::map<std::string, std::string> env);
++  void OnPrepared(base::OnceCallback<void(std::string error)> done,
++                  Prepared prepared);
++  // Every Open() waiting for the start in flight, told `error`.
++  void FinishOpens(std::string error);
++  void OnLine(std::string line);
++  void OnExit(int32_t code, std::string stderr_tail);
++
++  raw_ptr<Profile> profile_;
++  std::unique_ptr<JsonlProcess> process_;
++  base::ObserverList<Observer> observers_;
++  // Mission Control's registration of the running process.
++  std::string token_;
++  std::string node_id_;
++  base::FilePath ext_file_;
++  // The conversation (prefs kPiChatId) and Pi's session id in it
++  // (kPiChatSessionId).
++  std::string chat_id_;
++  std::string pi_session_id_;
++  // The account the process runs as: a different space account restarts it.
++  std::map<std::string, std::string> account_env_;
++  // A start is on its way (Open() calls wait for it).
++  bool starting_ = false;
++  // The process was stopped to start it again (another space's account).
++  bool relaunch_ = false;
++  // Open() calls waiting for a start or a restart.
++  std::vector<std::pair<std::string,
++                        base::OnceCallback<void(std::string error)>>>
++      opening_;
++  // "turn-<n>" prompt ids, "state-<n>" get_state ids.
++  int turn_ = 0;
++  int state_seq_ = 0;
++
++  base::WeakPtrFactory<PiSessions> weak_factory_{this};
++};
++
++}  // namespace meridian::ai
++
++#endif  // CHROME_BROWSER_MERIDIAN_AI_PI_SESSIONS_H_
+diff --git a/chrome/browser/meridian/mission/mission_control.cc b/chrome/browser/meridian/mission/mission_control.cc
+index 0002c8767c..205d76b003 100644
+--- a/chrome/browser/meridian/mission/mission_control.cc
++++ b/chrome/browser/meridian/mission/mission_control.cc
+@@ -379,7 +379,7 @@ MissionControl::Registration MissionControl::RegisterTerminal(
+       {"claude", "Claude Code"}, {"codex", "Codex"}, {"gemini", "Gemini"},
+       {"opencode", "OpenCode"}, {"copilot", "Copilot"}, {"cursor", "Cursor"},
+       {"qwen", "Qwen Code"}, {"amp", "Amp"}, {"goose", "Goose"},
+-      {"droid", "Droid"}});
++      {"droid", "Droid"}, {"pi", "Pi"}});
+   node.label = kind;
+   for (const auto& [id, name] : kNames) {
+     if (kind == id) {
+@@ -390,8 +390,8 @@ MissionControl::Registration MissionControl::RegisterTerminal(
+   node.status = "starting";
+   node.in_shell = in_shell;
+   node.dormant = in_shell;
+-  // Only Claude Code and Codex report what they do.
+-  if (kind != "claude" && kind != "codex") {
++  // Only Claude Code, Codex and Pi report what they do.
++  if (kind != "claude" && kind != "codex" && kind != "pi") {
+     node.status_text = "Running · no live status";
+   }
+   out.node_id = node.id;
+@@ -411,7 +411,7 @@ MissionControl::Registration MissionControl::RegisterTerminal(
+                        std::string());
+     }
+   }
+-  if (kind == "claude" || kind == "codex") {
++  if (kind == "claude" || kind == "codex" || kind == "pi") {
+     // A session that outlived a crash of the browser keeps the token it has.
+     if (reuse_token.size() == 64 &&
+         std::ranges::all_of(reuse_token, base::IsHexDigit<char>)) {
+@@ -584,7 +584,8 @@ void MissionControl::TerminalInput(const std::string& node_id,
+     SetStatus(*node, "thinking", "Working");
+     Changed();
+   }
+-  if (node->status == "waiting" && node->source == "claude") {
++  if (node->status == "waiting" &&
++      (node->source == "claude" || node->source == "pi")) {
+     SetStatus(*node, "thinking");
+     Changed();
+   }
+diff --git a/chrome/browser/meridian/prefs.cc b/chrome/browser/meridian/prefs.cc
+index 7197e369e3..fdafbacc19 100644
+--- a/chrome/browser/meridian/prefs.cc
++++ b/chrome/browser/meridian/prefs.cc
+@@ -39,6 +39,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterDictionaryPref(kAiCloudKeys);
+   registry->RegisterStringPref(kAiCustomBase, std::string());
+   registry->RegisterDictionaryPref(kAiModels);
++  registry->RegisterStringPref(kPiChatId, std::string());
++  registry->RegisterStringPref(kPiChatSessionId, std::string());
+   registry->RegisterBooleanPref(kAiOtherAgents, false);
+   registry->RegisterListPref(kExplainedSystemAsks);
+   registry->RegisterBooleanPref(kAiTidy, true);
+diff --git a/chrome/browser/meridian/prefs.h b/chrome/browser/meridian/prefs.h
+index bd85542ebc..0b63be140f 100644
+--- a/chrome/browser/meridian/prefs.h
++++ b/chrome/browser/meridian/prefs.h
+@@ -76,6 +76,10 @@ inline constexpr char kAiCustomBase[] = "meridian.ai_custom_base";
+ // The model picked per cloud provider (provider id -> model); missing = the
+ // default.
+ inline constexpr char kAiModels[] = "meridian.ai_models";
++// The Ask panel's Pi conversation: its id (a UUID, fixed on the first start)
++// and Pi's own session id in it (a resume finds the conversation again).
++inline constexpr char kPiChatId[] = "meridian.pi_chat_id";
++inline constexpr char kPiChatSessionId[] = "meridian.pi_chat_session_id";
+ // Tidy Today is offered (needs the Claude key).
+ inline constexpr char kAiTidy[] = "meridian.ai_tidy";
+ // Holding Shift over a link shows a summary of the page (needs the Claude
+diff --git a/chrome/browser/meridian/sidebar.mojom b/chrome/browser/meridian/sidebar.mojom
+index 41c7d1925e..93de1a1115 100644
+--- a/chrome/browser/meridian/sidebar.mojom
++++ b/chrome/browser/meridian/sidebar.mojom
+@@ -614,6 +614,10 @@ interface SidebarPage {
+   ExplainSystemAsk(string kind) => ();
+   // The built-in AI streams: "text" (a delta), "tool", "done" or "error".
+   OnAiEvent(string session_id, string type, string text);
++  // The Ask panel's Pi process: its stdout lines (JSON records, Pi's RPC
++  // protocol), and when it went (why it stopped, from its stderr).
++  OnPiSessionLine(string line);
++  OnPiSessionExit(int32 code, string stderr_tail);
+   // Mission Control (mission_control.h): its snapshot as JSON on every
+   // change; an in-window notice when an agent waits while Meridian is in
+   // front; open it on a node (a notification was clicked).
+@@ -925,8 +929,14 @@ interface SidebarHandler {
+   SearchUrl(string keyword, string terms) => (string url);
+   AiStop(string session_id);
+   AiReset(string session_id);
+-  // Can anything answer, and who ("Claude", "Ollama"…).
+-  GetAiStatus() => (bool ready, string label);
++  // The Ask panel's Pi: start it (unless it already runs as this space's
++  // account), and a line for it (a JSON record; send only when it runs).
++  PiSessionOpen() => (bool ok, string error);
++  PiSessionSend(string line);
++  // Can anything answer, and who ("Claude", "Ollama"…): the provider id
++  // too ("api", "pi"…, "" when nothing is set up), for the Ask panel's
++  // routing to the Pi process.
++  GetAiStatus() => (bool ready, string label, string provider);
+   // The AIs with an "always send", and taking one back.
+   GetAllowedAi() => (array<AllowedAi> allowed);
+   ForgetAiConsent(string id);
+diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
+index f1df9db1a6..0e2d5691b9 100644
+--- a/chrome/browser/meridian/sidebar_handler.cc
++++ b/chrome/browser/meridian/sidebar_handler.cc
+@@ -62,6 +62,7 @@
+ #include "chrome/browser/meridian/ai/accounts.h"
+ #include "chrome/browser/meridian/ai/chats.h"
+ #include "chrome/browser/meridian/ai/local_agents.h"
++#include "chrome/browser/meridian/ai/pi_sessions.h"
+ #include "chrome/browser/meridian/ai/process_runner.h"
+ #include "chrome/browser/meridian/ai/providers.h"
+ #include "chrome/browser/meridian/ai/tidy.h"
+@@ -324,6 +325,11 @@ SidebarHandler::SidebarHandler(
+           mission::MissionControlFactory::GetForProfile(browser->GetProfile())) {
+     mission_observation_.Observe(mission);
+   }
++  // The Ask panel's Pi streams its records to the page while it runs.
++  if (AiService* ai =
++          AiServiceFactory::GetForProfile(browser->GetProfile())) {
++    pi_observation_.Observe(&ai->pi());
++  }
+   StartArchiveTimer();
+   prefs_.Init(browser->GetProfile()->GetPrefs());
+   for (const char* pref :
+@@ -966,6 +972,19 @@ void SidebarHandler::OnMissionToast(const std::string& node_id,
+   }
+ }
+ 
++void SidebarHandler::OnPiLine(std::string line) {
++  // The page's own PiRpc reducer builds the conversation from these.
++  if (page_.is_connected()) {
++    page_->OnPiSessionLine(line);
++  }
++}
++
++void SidebarHandler::OnPiExit(int32_t code, std::string stderr_tail) {
++  if (page_.is_connected()) {
++    page_->OnPiSessionExit(code, std::move(stderr_tail));
++  }
++}
++
+ void SidebarHandler::GetMissionState(GetMissionStateCallback callback) {
+   mission::MissionControl* mission =
+       mission::MissionControlFactory::GetForProfile(browser_->GetProfile());
+@@ -1740,13 +1759,23 @@ void SidebarHandler::AiChatWith(const std::string& session_id,
+ void SidebarHandler::GetAiStatus(GetAiStatusCallback callback) {
+   AiService* ai = AiServiceFactory::GetForProfile(browser_->GetProfile());
+   if (!ai) {
+-    std::move(callback).Run(false, std::string());
++    std::move(callback).Run(false, std::string(), std::string());
+     return;
+   }
+   ai->WhenDetected(base::BindOnce(
+       [](base::WeakPtr<AiService> ai, GetAiStatusCallback callback) {
++        std::string provider = ai ? ai->CurrentProvider() : std::string();
++        // Nothing picked, but the profile's Pi conversation is running: the
++        // panel shows that conversation.
++        // REVIEW-ME: I assume GetAiStatus should say "pi" only when nothing
++        // else answers and Pi already runs — not whenever it runs — so a
++        // picked Claude key keeps routing the panel. Is that the intent?
++        if (ai && provider.empty() && ai->pi().running()) {
++          std::move(callback).Run(true, "Pi", "pi");
++          return;
++        }
+         std::string label = ai ? ai->CurrentLabel() : std::string();
+-        std::move(callback).Run(!label.empty(), label);
++        std::move(callback).Run(!label.empty(), label, provider);
+       },
+       ai->GetWeakPtr(), std::move(callback)));
+ }
+@@ -2175,6 +2204,28 @@ void SidebarHandler::AiReset(const std::string& session_id) {
+   }
+ }
+ 
++void SidebarHandler::PiSessionOpen(PiSessionOpenCallback callback) {
++  AiService* ai = AiServiceFactory::GetForProfile(browser_->GetProfile());
++  if (!ai) {
++    std::move(callback).Run(false, "AI isn’t available in a private window.");
++    return;
++  }
++  // The space the panel is in picks the account Pi runs as.
++  ai->pi().Open(service_->active_space_id(),
++                base::BindOnce(
++                    [](PiSessionOpenCallback callback, std::string error) {
++                      std::move(callback).Run(error.empty(), error);
++                    },
++                    std::move(callback)));
++}
++
++void SidebarHandler::PiSessionSend(const std::string& line) {
++  if (AiService* ai =
++          AiServiceFactory::GetForProfile(browser_->GetProfile())) {
++    ai->pi().Send(line);
++  }
++}
++
+ // static
+ bool SidebarHandler::ShowSettings(BrowserWindowInterface* browser) {
+   auto it = Handlers().find(browser);
+diff --git a/chrome/browser/meridian/sidebar_handler.h b/chrome/browser/meridian/sidebar_handler.h
+index 346033b1d5..309c62f955 100644
+--- a/chrome/browser/meridian/sidebar_handler.h
++++ b/chrome/browser/meridian/sidebar_handler.h
+@@ -17,6 +17,7 @@
+ #include "build/build_config.h"
+ #include "components/prefs/pref_change_registrar.h"
+ #include "chrome/browser/meridian/ai/ai_service.h"
++#include "chrome/browser/meridian/ai/pi_sessions.h"
+ #include "chrome/browser/meridian/archive_service.h"
+ #include "chrome/browser/meridian/arc_import.h"
+ #include "chrome/browser/meridian/downloads_tracker.h"
+@@ -59,6 +60,7 @@ class SidebarHandler : public mojom::SidebarHandler,
+                        public SidebarService::Observer,
+                        public ArchiveService::Observer,
+                        public mission::MissionControl::Observer,
++                       public ai::PiSessions::Observer,
+                        public TabStripModelObserver,
+                        public Updater::Observer {
+  public:
+@@ -293,6 +295,8 @@ class SidebarHandler : public mojom::SidebarHandler,
+               bool with_page) override;
+   void AiStop(const std::string& session_id) override;
+   void AiReset(const std::string& session_id) override;
++  void PiSessionOpen(PiSessionOpenCallback callback) override;
++  void PiSessionSend(const std::string& line) override;
+   void GetAiStatus(GetAiStatusCallback callback) override;
+   void GetAiProviders(bool fresh, GetAiProvidersCallback callback) override;
+   void AddAiKey(const std::string& key, AddAiKeyCallback callback) override;
+@@ -446,6 +450,10 @@ class SidebarHandler : public mojom::SidebarHandler,
+                       const std::string& title,
+                       const std::string& body) override;
+ 
++  // ai::PiSessions::Observer:
++  void OnPiLine(std::string line) override;
++  void OnPiExit(int32_t code, std::string stderr_tail) override;
++
+   TabStripModel* model();
+   mojom::SidebarStatePtr BuildState();
+   void OnArcRead(std::string source,
+@@ -544,6 +552,8 @@ class SidebarHandler : public mojom::SidebarHandler,
+   base::ScopedObservation<mission::MissionControl,
+                           mission::MissionControl::Observer>
+       mission_observation_{this};
++  base::ScopedObservation<ai::PiSessions, ai::PiSessions::Observer>
++      pi_observation_{this};
+   // ToggleReader presses so far (its delayed fallback stands down after one).
+   int reader_presses_ = 0;
+   base::WeakPtrFactory<SidebarHandler> weak_factory_{this};

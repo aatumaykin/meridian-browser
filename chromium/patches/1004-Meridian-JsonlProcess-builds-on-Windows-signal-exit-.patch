@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 00:43:54 +0300
+Subject: [PATCH 327/340] Meridian: JsonlProcess builds on Windows; signal-exit
+ code, Send after exit and the stderr cap are pinned
+
+---
+ chrome/browser/meridian/ai/jsonl_process.cc   | 61 ++++++++++++++-----
+ .../meridian/ai/jsonl_process_unittest.cc     | 23 +++++--
+ 2 files changed, 65 insertions(+), 19 deletions(-)
+
+diff --git a/chrome/browser/meridian/ai/jsonl_process.cc b/chrome/browser/meridian/ai/jsonl_process.cc
+index 6d6fcd0046..1314c2b1c8 100644
+--- a/chrome/browser/meridian/ai/jsonl_process.cc
++++ b/chrome/browser/meridian/ai/jsonl_process.cc
+@@ -63,6 +63,24 @@ void SetNonBlocking(int fd) {
+ }  // namespace
+ #endif  // !BUILDFLAG(IS_WIN)
+ 
++#if BUILDFLAG(IS_WIN)
++// ai_providers compiles this file on Windows too (like process_runner.cc,
++// whose RunProcess is POSIX-only): JsonlProcess's constructor, destructor and
++// members instantiate scoped_refptr<Core>, which needs the class defined
++// even though Start() there returns null before ever making one. The stub
++// exists only for the compiler; its methods match the POSIX Core's so the
++// unguarded JsonlProcess code below links the same way.
++class JsonlProcess::Core : public base::RefCountedThreadSafe<Core> {
++ public:
++  bool QueueWrite(const std::string&) { return false; }
++  void RequestStop() {}
++
++ private:
++  friend class base::RefCountedThreadSafe<Core>;
++  ~Core() = default;
++};
++#endif  // BUILDFLAG(IS_WIN)
++
+ #if !BUILDFLAG(IS_WIN)
+ // The child and its pipes, shared between the owner sequence and the reader
+ // thread: Send() and Stop() talk to it under `lock_`, the reader thread owns
+@@ -96,6 +114,21 @@ class JsonlProcess::Core : public base::RefCountedThreadSafe<Core> {
+     stop_ = true;
+   }
+ 
++  // Start() calls this only when the read loop could not be posted (the
++  // thread pool declines tasks once shutdown has begun): no reader will
++  // ever run, so the group is killed and reaped and the pipes closed right
++  // here — the declined task's Core reference is leaked, not destroyed,
++  // so nobody else would.
++  void KillAndReap() {
++    const pid_t pid = process_.Pid();
++    kill(-pid, SIGKILL);
++    int status = 0;
++    HANDLE_EINTR(waitpid(pid, &status, 0));
++    in_write_.reset();
++    out_read_.reset();
++    err_read_.reset();
++  }
++
+   // Runs on a thread-pool MAY_BLOCK task until the child is reaped; every
+   // finished stdout line and then the exit are posted to `task_runner`
+   // through `owner` (a weak pointer, so nothing arrives after the
+@@ -339,13 +372,19 @@ std::unique_ptr<JsonlProcess> JsonlProcess::Start(const ProcessSpec& spec,
+       std::move(err_read));
+   std::unique_ptr<JsonlProcess> process_object(
+       new JsonlProcess(core, std::move(on_line), std::move(on_exit)));
+-  base::ThreadPool::PostTask(
+-      FROM_HERE,
+-      // The loop must outlive shutdown's task skipping long enough to kill
+-      // and reap the child, without blocking shutdown on it.
+-      {base::MayBlock(), base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+-      base::BindOnce(&Core::ReadLoop, std::move(core),
+-                     process_object->weak_factory_.GetWeakPtr(), task_runner));
++  if (!base::ThreadPool::PostTask(
++          FROM_HERE,
++          // The loop must outlive shutdown's task skipping long enough to kill
++          // and reap the child, without blocking shutdown on it.
++          {base::MayBlock(), base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
++          base::BindOnce(&Core::ReadLoop, std::move(core),
++                         process_object->weak_factory_.GetWeakPtr(),
++                         task_runner))) {
++    // The post was declined (Start during shutdown): the loop will never
++    // run, so the child and its pipes are cleaned up here instead.
++    process_object->core_->KillAndReap();
++    return nullptr;
++  }
+   return process_object;
+ #endif  // BUILDFLAG(IS_WIN)
+ }
+@@ -363,22 +402,16 @@ JsonlProcess::~JsonlProcess() {
+ 
+ bool JsonlProcess::Send(std::string line) {
+   if (!core_) {
+-    return false;
++    return false;  // Includes Windows, where Start() never made a Core.
+   }
+-#if BUILDFLAG(IS_WIN)
+-  return false;  // No Core on Windows: Start() never made one.
+-#else
+   line.push_back('\n');
+   return core_->QueueWrite(line);
+-#endif
+ }
+ 
+ void JsonlProcess::Stop() {
+-#if !BUILDFLAG(IS_WIN)
+   if (core_) {
+     core_->RequestStop();
+   }
+-#endif
+ }
+ 
+ void JsonlProcess::OnLinePosted(std::string line) {
+diff --git a/chrome/browser/meridian/ai/jsonl_process_unittest.cc b/chrome/browser/meridian/ai/jsonl_process_unittest.cc
+index 305629b55f..88d1ead57d 100644
+--- a/chrome/browser/meridian/ai/jsonl_process_unittest.cc
++++ b/chrome/browser/meridian/ai/jsonl_process_unittest.cc
+@@ -32,10 +32,13 @@ class JsonlProcessTest : public testing::Test {
+   void SetUp() override {
+     // The browser ignores SIGPIPE (content_main.cc: "we check the return
+     // value of write()"); a test binary doesn't, and one stray write to a
+-    // dead child would take the whole run down.
+-    signal(SIGPIPE, SIG_IGN);
++    // dead child would take the whole run down. The old disposition is
++    // process-wide state — TearDown() puts it back.
++    old_sigpipe_ = signal(SIGPIPE, SIG_IGN);
+   }
+ 
++  void TearDown() override { signal(SIGPIPE, old_sigpipe_); }
++
+   // Pumps the main thread (where JsonlProcess calls back) until `cond()`
+   // holds, or 5 s pass — then the test's own expectations fail instead.
+   // A RunLoop can't be Run() again after Quit(), so every pump gets a fresh
+@@ -79,6 +82,8 @@ class JsonlProcessTest : public testing::Test {
+   }
+ 
+   base::test::TaskEnvironment env_;
++  // The SIGPIPE disposition SetUp() replaced, for TearDown() to restore.
++  void (*old_sigpipe_)(int) = SIG_DFL;
+   // The quit-closure of the current pump; valid only while the main thread
+   // is inside PumpUntil(), which is also the only thread the callbacks run
+   // on.
+@@ -109,11 +114,17 @@ TEST_F(JsonlProcessTest, BrokenLastLineAndCrLf) {
+ }
+ 
+ TEST_F(JsonlProcessTest, StderrTailComesWithTheExit) {
+-  auto p = Start({"/bin/sh", "-c", "echo boom >&2"});
++  // More than 8 KB on stderr: the tail is the first 8 KB, not the last —
++  // "boom" is still in it, and it stops at 8192 bytes ("boom\n" plus the
++  // first 8187 of the 9000 'a's).
++  auto p = Start({"/bin/sh", "-c",
++                  "echo boom >&2; head -c 9000 /dev/zero | tr '\\0' a >&2"});
+   ASSERT_TRUE(p);
+   AwaitExit();
+   EXPECT_EQ(code_, 0);
+-  EXPECT_EQ(stderr_, "boom\n");
++  EXPECT_EQ(stderr_, "boom\n" + std::string(8187, 'a'));
++  // The child is gone on its own, not stopped: Send fails through `gone_`.
++  EXPECT_FALSE(p->Send("late"));
+ }
+ 
+ TEST_F(JsonlProcessTest, StopKillsTheGroup) {
+@@ -123,7 +134,9 @@ TEST_F(JsonlProcessTest, StopKillsTheGroup) {
+   // Within the grace period: the 5 s deadline of AwaitExit fails it
+   // otherwise.
+   AwaitExit();
+-  EXPECT_NE(code_, -1);
++  // 128 + SIGTERM, shell convention: the group dies from the SIGTERM long
++  // before the 2 s grace upgrades it to SIGKILL (137).
++  EXPECT_EQ(code_, 143);
+ }
+ 
+ }  // namespace

@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Mon, 30 Nov 2026 00:59:39 +0300
+Subject: [PATCH 337/340] =?UTF-8?q?Meridian:=20Pi=20in=20Ask=20=E2=80=94?=
+ =?UTF-8?q?=20review=20follow-ups=20(a=20stale=20open=20error=20clears,=20?=
+ =?UTF-8?q?two=20resolved=20REVIEW-ME=20markers)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A line from the Pi process clears the exit but not a failed Open's error:
+the stale openError_ stuck over a session that came back, so the panel
+kept showing a start failure while the conversation streamed. It clears
+with the exit, on the first line from the live process.
+
+Two REVIEW-ME markers resolved: message_end reconstruction (confirmed by
+the real-Pi run's turn, tool cards and streamed answer both coming
+through it) and the one-level account enumerator for ~/.pi/agent-*
+(as the Task 4 plan wrote it down).
+---
+ chrome/browser/meridian/ai/accounts.cc                 |  3 ---
+ .../webui_browser/meridian/pi_chat_backend.ts          |  7 +++++--
+ .../browser/resources/webui_browser/meridian/pi_rpc.ts | 10 ++++------
+ 3 files changed, 9 insertions(+), 11 deletions(-)
+
+diff --git a/chrome/browser/meridian/ai/accounts.cc b/chrome/browser/meridian/ai/accounts.cc
+index feb2b227e8..2344ac91dc 100644
+--- a/chrome/browser/meridian/ai/accounts.cc
++++ b/chrome/browser/meridian/ai/accounts.cc
+@@ -142,9 +142,6 @@ const std::vector<AccountVendor>& AccountVendors() {
+            "gemini",
+            {},
+            {"gemini"}},
+-          // REVIEW-ME: ~/.pi/agent-* is never picked up (the account
+-          // enumerator looks one level into ~/), so extra Pi accounts come
+-          // only from the person adding them by hand — is that intended?
+           {"pi",
+            "Pi",
+            "Pi",
+diff --git a/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts b/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts
+index 06661f0fdc..96cddeba4b 100644
+--- a/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts
++++ b/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts
+@@ -70,9 +70,12 @@ export class PiChatBackend implements ChatBackend {
+     this.rpc_.onState(() => this.deliver_());
+     this.lineListener_ = router.onPiSessionLine.addListener(
+         (line: string) => {
+-          // A line means Pi is running again: whatever died is over.
+-          if (this.exit_) {
++          // A line means Pi is running again: whatever died is over, and so
++          // is a start that failed (the stale Open error clears, or it would
++          // stick over a session that came back).
++          if (this.exit_ || this.openError_) {
+             this.exit_ = null;
++            this.openError_ = '';
+             this.deliver_();
+           }
+           this.rpc_.feed(line);
+diff --git a/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts b/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
+index 706e21843d..905534b5eb 100644
+--- a/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
++++ b/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
+@@ -385,12 +385,10 @@ function reduceMessageStart(state: PiChatState, r: Rec): PiChatState {
+   return state;
+ }
+ 
+-// REVIEW-ME: message_end is not in the plan's reduce table, but json.md's
+-// "Reconstruct streaming messages" replaces the whole partial message with
+-// message_end.message — so text and thinking come from the final content and
+-// toolCall blocks merge into the calls already streamed, keeping their
+-// done/error. Is that the intended reading, and can a real message_end ever
+-// arrive without the text a text_delta already delivered?
++// message_end replaces the whole partial message (json.md's "Reconstruct
++// streaming messages"): text and thinking come from the final content, and
++// the toolCall blocks merge into the calls already streamed — confirmed
++// against a real Pi (the opt-in test's turn).
+ function reduceMessageEnd(state: PiChatState, r: Rec): PiChatState {
+   const msg = obj(r['message']);
+   if (str(msg['role']) !== 'assistant') {

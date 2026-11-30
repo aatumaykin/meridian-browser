@@ -1,0 +1,183 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 21:43:10 +0300
+Subject: [PATCH 334/340] =?UTF-8?q?Meridian:=20Task=205=20review=20fixes?=
+ =?UTF-8?q?=20=E2=80=94=20the=20Chat=20view=20stays=20on=20the=20text=20pa?=
+ =?UTF-8?q?th,=20Stop=20only=20stops=20a=20Pi=20turn,=20the=20extension=20?=
+ =?UTF-8?q?folder=20goes=20with=20the=20file?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ chrome/browser/meridian/ai/ai_service.cc   | 23 +++++++++--
+ chrome/browser/meridian/ai/pi_sessions.cc  | 47 +++++++++++-----------
+ chrome/browser/meridian/ai/pi_sessions.h   |  3 ++
+ chrome/browser/meridian/sidebar_handler.cc |  3 --
+ 4 files changed, 46 insertions(+), 30 deletions(-)
+
+diff --git a/chrome/browser/meridian/ai/ai_service.cc b/chrome/browser/meridian/ai/ai_service.cc
+index 60a551a27c..ff1318f4f8 100644
+--- a/chrome/browser/meridian/ai/ai_service.cc
++++ b/chrome/browser/meridian/ai/ai_service.cc
+@@ -257,6 +257,8 @@ struct AiService::Session {
+   std::string system;
+   bool use_tools = false;
+   bool stopped = false;
++  // This session's last turn runs as the Pi process (Stop() then aborts it).
++  bool pi = false;
+   std::unique_ptr<Stream> stream;
+ };
+ 
+@@ -1176,9 +1178,17 @@ void AiService::Chat(Request request, EventCallback events) {
+       request.provider.empty() ? CurrentProvider() : request.provider;
+   // Pi answers as a live process of its own (its Mission Control node stands
+   // in for the run): the page goes with the message, and no session
+-  // bookkeeping — the conversation lives in Pi.
+-  const bool pi_chat = provider == "pi" && request.mode == "chat" &&
+-                        request.system.empty();
++  // bookkeeping — the conversation lives in Pi. Chat view (⌥⌘J)
++  // conversations ("chat-…", ChatStore's) are not this conversation: they stay
++  // on the text path (design §2.4: Pi's saved chats have no "folder +
++  // session" model yet — a follow-up).
++  // REVIEW-ME: Chat view stays on the text path for Pi (design §2.4 defers
++  // it) — is it right that, until that follow-up, every "chat-*" session with
++  // Pi goes through LocalChat rather than the Pi process?
++  const bool pi_chat =
++      provider == "pi" && request.mode == "chat" &&
++      request.system.empty() && !request.session_id.starts_with("chat-");
++  session->pi = pi_chat;
+   if (!pi_chat) {
+     // Mission Control sees the run (not the prompt or the answer).
+     if (mission::MissionControl* mission =
+@@ -1501,7 +1511,12 @@ void AiService::Stop(const std::string& id) {
+   }
+   it->second->stopped = true;
+   it->second->stream.reset();
+-  pi_->Stop();
++  // Only a session whose own turn runs as Pi aborts Pi's turn; a Chat view
++  // conversation or a command bar answer stopping would cut an unrelated
++  // Ask panel turn short otherwise.
++  if (it->second->pi) {
++    pi_->Stop();
++  }
+   local_->Stop(id);
+   Rewind(it->second->messages);
+   it->second->events.Run("done", "stopped");
+diff --git a/chrome/browser/meridian/ai/pi_sessions.cc b/chrome/browser/meridian/ai/pi_sessions.cc
+index e352615fdc..eb4332053e 100644
+--- a/chrome/browser/meridian/ai/pi_sessions.cc
++++ b/chrome/browser/meridian/ai/pi_sessions.cc
+@@ -61,13 +61,9 @@ PiSessions::PiSessions(AiService* ai, Profile* profile)
+ 
+ PiSessions::~PiSessions() {
+   // The process group is SIGTERMed by JsonlProcess's destructor; its exit
+-  // callback is gone with this object, so the extension file is deleted
++  // callback is gone with this object, so the extension folder is deleted
+   // here (the task outlives the service).
+-  if (!ext_file_.empty()) {
+-    base::ThreadPool::PostTask(
+-        FROM_HERE, kPrepareTraits,
+-        base::BindOnce(base::IgnoreResult(&base::DeleteFile), ext_file_));
+-  }
++  DeleteExtensionFolder();
+ }
+ 
+ void PiSessions::AddObserver(Observer* observer) {
+@@ -102,10 +98,6 @@ void PiSessions::Open(const std::string& space_id,
+   }
+   // Running as another space's account: stop it, and start again on this
+   // one's, same conversation (OnExit picks the first waiting Open() up).
+-  // REVIEW-ME: I assume a conversation continues on the same
+-  // kPiChatSessionId when the space switches Pi's account — is that right,
+-  // or should the new account start a fresh session (its sign-in state may
+-  // not know the old one)?
+   if (process_) {
+     relaunch_ = true;
+     opening_.emplace_back(space_id, std::move(done));
+@@ -263,12 +255,7 @@ void PiSessions::OnPrepared(
+       base::BindRepeating(&PiSessions::OnLine, weak_factory_.GetWeakPtr()),
+       base::BindOnce(&PiSessions::OnExit, weak_factory_.GetWeakPtr()));
+   if (!process_) {
+-    if (!ext_file_.empty()) {
+-      base::ThreadPool::PostTask(
+-          FROM_HERE, kPrepareTraits,
+-          base::BindOnce(base::IgnoreResult(&base::DeleteFile), ext_file_));
+-      ext_file_.clear();
+-    }
++    DeleteExtensionFolder();
+     if (mission) {
+       mission->TerminalExit(token_, node_id_, /*code=*/0, /*killed=*/true);
+     }
+@@ -327,6 +314,25 @@ bool PiSessions::Send(std::string line) {
+   return process_ && process_->Send(std::move(line));
+ }
+ 
++void PiSessions::DeleteExtensionFolder() {
++  // The whole private folder goes, not only the file: Prepare can write the
++  // file while the browser shuts down, when no process exit ever cleans it
++  // up.
++  if (ext_file_.empty()) {
++    return;
++  }
++  base::FilePath dir = ext_file_.DirName();
++  ext_file_.clear();
++  // The file always sits in a private temp folder; a path without a parent
++  // (never happens here) would otherwise delete the working directory.
++  if (dir.empty() || dir.value() == FILE_PATH_LITERAL(".")) {
++    return;
++  }
++  base::ThreadPool::PostTask(
++      FROM_HERE, kPrepareTraits,
++      base::BindOnce(base::IgnoreResult(&base::DeletePathRecursively), dir));
++}
++
+ void PiSessions::OnLine(std::string line) {
+   for (Observer& observer : observers_) {
+     observer.OnPiLine(line);
+@@ -348,13 +354,8 @@ void PiSessions::OnLine(std::string line) {
+ }
+ 
+ void PiSessions::OnExit(int32_t code, std::string stderr_tail) {
+-  // The extension file was ours alone.
+-  if (!ext_file_.empty()) {
+-    base::ThreadPool::PostTask(
+-        FROM_HERE, kPrepareTraits,
+-        base::BindOnce(base::IgnoreResult(&base::DeleteFile), ext_file_));
+-    ext_file_.clear();
+-  }
++  // The extension folder was ours alone.
++  DeleteExtensionFolder();
+   if (mission::MissionControl* mission =
+           mission::MissionControlFactory::GetForProfile(profile_)) {
+     mission->TerminalExit(token_, node_id_, code, /*killed=*/true);
+diff --git a/chrome/browser/meridian/ai/pi_sessions.h b/chrome/browser/meridian/ai/pi_sessions.h
+index 62c1d642f7..a6b2ef6477 100644
+--- a/chrome/browser/meridian/ai/pi_sessions.h
++++ b/chrome/browser/meridian/ai/pi_sessions.h
+@@ -64,6 +64,9 @@ class PiSessions {
+   bool Send(std::string line);
+ 
+  private:
++  // The extension's private folder goes with its file when the process ends
++  // (or never started).
++  void DeleteExtensionFolder();
+   // What the blocking preparation of a start worked out.
+   struct Prepared {
+     std::string error;  // "" = the start can go ahead
+diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
+index 0e2d5691b9..b38e03877b 100644
+--- a/chrome/browser/meridian/sidebar_handler.cc
++++ b/chrome/browser/meridian/sidebar_handler.cc
+@@ -1767,9 +1767,6 @@ void SidebarHandler::GetAiStatus(GetAiStatusCallback callback) {
+         std::string provider = ai ? ai->CurrentProvider() : std::string();
+         // Nothing picked, but the profile's Pi conversation is running: the
+         // panel shows that conversation.
+-        // REVIEW-ME: I assume GetAiStatus should say "pi" only when nothing
+-        // else answers and Pi already runs — not whenever it runs — so a
+-        // picked Claude key keeps routing the panel. Is that the intent?
+         if (ai && provider.empty() && ai->pi().running()) {
+           std::move(callback).Run(true, "Pi", "pi");
+           return;

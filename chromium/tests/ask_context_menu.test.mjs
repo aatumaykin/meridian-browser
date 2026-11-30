@@ -31,7 +31,10 @@ test('the page context menu has Ask AI About This Page, and it opens Ask as ⌘J
   };
   try {
     const page = await b.page(url);
-    await page.waitFor(`document.readyState === 'complete'`);
+    // /json/list names the target by the URL it is navigating to, so the session
+    // can still be on about:blank (whose readyState is 'complete'): an input
+    // event sent then is lost. Wait for the navigation to commit (sweep's idiom).
+    await page.waitFor(`document.readyState === 'complete' && location.href === ${JSON.stringify(url)}`);
     // A real right click on the page: the menu lists the item. (A click that comes before the page's
     // first frame has nothing to hit — on a locked Mac frames come late —, so again until the menu
     // came, as a person would click again.)
@@ -41,7 +44,8 @@ test('the page context menu has Ask AI About This Page, and it opens Ask as ⌘J
     }
     const ids = fs.readFileSync(pick + '.ids', 'utf8').split('\n').filter(Boolean).map(Number);
     assert.ok(ids.includes(ASK_PAGE), `the page menu: ${ids.join(', ')}`);
-    assert.equal(await b.eval('app.$.ask.open'), false);
+    // The native menu is up before the WebUI has mounted its app: wait, don't eval once.
+    await b.waitFor(`app.$.ask.open === false`);
 
     // Picked: Ask opens, ready to type.
     fs.writeFileSync(pick, String(ASK_PAGE));

@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 18:51:59 +0300
+Subject: [PATCH 332/340] Meridian: a Pi account is a config folder
+ (PI_CODING_AGENT_DIR), like Claude Code's
+
+---
+ chrome/browser/meridian/ai/accounts.cc        | 32 +++++++++++--
+ chrome/browser/meridian/ai/accounts.h         |  1 +
+ .../browser/meridian/ai/accounts_unittest.cc  | 46 +++++++++++++++++++
+ 3 files changed, 75 insertions(+), 4 deletions(-)
+
+diff --git a/chrome/browser/meridian/ai/accounts.cc b/chrome/browser/meridian/ai/accounts.cc
+index 86c121e048..feb2b227e8 100644
+--- a/chrome/browser/meridian/ai/accounts.cc
++++ b/chrome/browser/meridian/ai/accounts.cc
+@@ -142,6 +142,19 @@ const std::vector<AccountVendor>& AccountVendors() {
+            "gemini",
+            {},
+            {"gemini"}},
++          // REVIEW-ME: ~/.pi/agent-* is never picked up (the account
++          // enumerator looks one level into ~/), so extra Pi accounts come
++          // only from the person adding them by hand — is that intended?
++          {"pi",
++           "Pi",
++           "Pi",
++           "PI_CODING_AGENT_DIR",
++           ".pi/agent",
++           "",
++           {"settings.json", "auth.json", "sessions"},
++           "pi",
++           {"pi"},
++           {"pi"}},
+       });
+   return *kVendors;
+ }
+@@ -197,15 +210,26 @@ std::string AccountLabelFromDir(const AccountVendor& vendor,
+                                 const base::FilePath& home,
+                                 const base::FilePath& dir,
+                                 bool is_default) {
++  // The stem's last component: itself for a flat stem (".claude"), the
++  // inner folder for a nested one (".pi/agent" -> "agent").
++  const std::string last =
++      base::FilePath::FromUTF8Unsafe(Stem(vendor)).BaseName().AsUTF8Unsafe();
+   if (SameDir(dir, OwnDir(vendor, home))) {
+-    return is_default ? "Default" : "~/" + Stem(vendor);
++    return is_default ? "Default" : "~/" + last;
+   }
+   std::string name = dir.StripTrailingSeparators().BaseName().AsUTF8Unsafe();
+   const std::string stem = Stem(vendor);
+-  if (name.starts_with(stem) && name.size() > stem.size() + 1 &&
+-      (name[stem.size()] == '-' || name[stem.size()] == '_' ||
+-       name[stem.size()] == '.')) {
++  // A folder next to the CLI's own is named after the stem ("claude-work")
++  // or that last component ("agent-work" for ~/.pi/agent).
++  const auto strips = [&](const std::string& prefix) {
++    return name.starts_with(prefix) && name.size() > prefix.size() + 1 &&
++           (name[prefix.size()] == '-' || name[prefix.size()] == '_' ||
++            name[prefix.size()] == '.');
++  };
++  if (strips(stem)) {
+     name = name.substr(stem.size() + 1);
++  } else if (strips(last)) {
++    name = name.substr(last.size() + 1);
+   } else if (name.starts_with(".")) {
+     name = name.substr(1);
+   }
+diff --git a/chrome/browser/meridian/ai/accounts.h b/chrome/browser/meridian/ai/accounts.h
+index e80db5e320..7fa70f8178 100644
+--- a/chrome/browser/meridian/ai/accounts.h
++++ b/chrome/browser/meridian/ai/accounts.h
+@@ -27,6 +27,7 @@ namespace meridian::ai {
+ //  - Codex: CODEX_HOME.
+ //  - GitHub Copilot CLI: COPILOT_HOME.
+ //  - Gemini CLI: GEMINI_CLI_HOME (a home: the settings are in its .gemini).
++//  - Pi: PI_CODING_AGENT_DIR.
+ // Meridian never signs in, and never opens, keeps or passes on a sign-in: it
+ // only starts the person's own CLI with that variable, and the CLI's own
+ // sign-in runs in a terminal when the person asks for it. A folder is found
+diff --git a/chrome/browser/meridian/ai/accounts_unittest.cc b/chrome/browser/meridian/ai/accounts_unittest.cc
+index 539e23a8db..d284bfa9e4 100644
+--- a/chrome/browser/meridian/ai/accounts_unittest.cc
++++ b/chrome/browser/meridian/ai/accounts_unittest.cc
+@@ -78,6 +78,52 @@ TEST_F(AccountsTest, LoginEnvironmentNamesTheDefault) {
+   EXPECT_FALSE(claude[1].is_default);
+ }
+ 
++TEST_F(AccountsTest, PiAccountsByNamesOnly) {
++  Make(".pi/agent", "auth.json");
++  Make(".pi/agent-work", "settings.json");
++  const AccountVendor* pi = FindAccountVendor("pi");
++  ASSERT_TRUE(pi);
++  EXPECT_EQ(pi->var, "PI_CODING_AGENT_DIR");
++  EXPECT_EQ(AccountVendorForProvider("pi"), pi);
++  EXPECT_EQ(AccountVendorForKind("pi"), pi);
++  std::vector<Account> list =
++      Of(ListAccounts(home_, {}, base::DictValue()), "pi");
++  ASSERT_EQ(list.size(), 1u);  // the default; ~/.pi/agent-work isn't looked for
++  EXPECT_TRUE(list[0].is_default);
++  EXPECT_TRUE(list[0].found);
++  EXPECT_TRUE(home_.AppendASCII(".pi").IsParent(list[0].dir));
++  EXPECT_EQ(list[0].dir, home_.AppendASCII(".pi/agent"));
++  // A folder the person adds by hand gets its name from the part after the
++  // stem's last component.
++  base::FilePath work = home_.AppendASCII(".pi/agent-work");
++  EXPECT_EQ(AccountLabelFromDir(*pi, home_, work), "Work");
++  std::string error;
++  EXPECT_EQ(NewAccountDir(*pi, home_, "Work", &error), work);
++  EXPECT_TRUE(AccountEnv(*pi, home_, work).contains("PI_CODING_AGENT_DIR"));
++  EXPECT_EQ(
++      AccountEnv(*pi, home_, home_.AppendASCII(".pi/agent"))
++          .at("PI_CODING_AGENT_DIR"),
++      "");
++}
++
++TEST_F(AccountsTest, PiLoginEnvironmentNamesTheDefault) {
++  Make(".pi/agent", "auth.json");
++  base::FilePath other = Make("pi-config", "settings.json");
++  std::vector<Account> list =
++      Of(ListAccounts(
++             home_, {{"PI_CODING_AGENT_DIR", other.AsUTF8Unsafe()}},
++             base::DictValue()),
++         "pi");
++  ASSERT_EQ(list.size(), 2u);
++  EXPECT_TRUE(list[0].is_default);
++  EXPECT_EQ(list[0].dir, other);
++  EXPECT_EQ(list[0].label, "Pi config");
++  EXPECT_EQ(list[1].dir, home_.AppendASCII(".pi/agent"));
++  // AccountLabelFromDir: "~/" + the stem's last component, not ~/.pi/agent.
++  EXPECT_EQ(list[1].label, "~/agent");
++  EXPECT_FALSE(list[1].is_default);
++}
++
+ TEST_F(AccountsTest, SavedLabelsAddedAndHidden) {
+   Make(".claude", "settings.json");
+   base::FilePath work = Make(".claude-work", "settings.json");

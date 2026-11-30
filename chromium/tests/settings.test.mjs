@@ -402,7 +402,9 @@ test('Search engine: Change… opens Chromium settings, and picking another engi
       await p.waitFor(`(${DLG})?.selectedEngineId_ === ${JSON.stringify(pick.id)}`, 5000);
       await click(`(${DLG}).shadowRoot.querySelector('cr-dialog').querySelector('#setAsDefaultButton')`);
       // The browser stays up, the dialog closes, and the row names the engine just picked.
-      await p.waitFor(`(${SP})?.shadowRoot?.querySelector('.search-engine-name')?.textContent === ${JSON.stringify(pick.name)}`, 10000);
+      // 159's settings templates leave whitespace around the name; the pick, not
+      // the exact text node shape, is what matters here.
+      await p.waitFor(`(${SP})?.shadowRoot?.querySelector('.search-engine-name')?.textContent?.trim() === ${JSON.stringify(pick.name)}`, 10000);
       lastPicked = pick.name;
     }
     assert.equal(b.proc.exitCode, null, 'the browser process is still up');

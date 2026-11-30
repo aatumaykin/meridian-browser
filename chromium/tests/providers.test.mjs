@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { launch, SB } from './harness.mjs';
 import { standIn as makeStandIn } from './stand_in.mjs';
+import { rpcPi } from './pi_stand_in.mjs';
 
 // Before a run Meridian asks OpenCode its version (2 answers alone, --standalone): a stand-in
 // OpenCode that doesn't answer --version itself answers as the 2 its --help describes.
@@ -21,6 +22,13 @@ const ST = 'app.$.settings.shadowRoot';
 const H = 'app.$.tabstrip.handler_';
 const GOOD = 'sk-proj-good000000000000000000000000';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Polls a test-side getter until `ok`, 200 ms apart.
+const until = async (get, ok, timeout = 15000) => {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) { const v = await get(); if (ok(v)) return v; await sleep(200); }
+  throw new Error('timed out');
+};
+
 // Agent CLIs answer Ask only inside a sandbox that keeps them out of credentials and other
 // browsers' data; Meridian has one on macOS only (SandboxedArgv), so elsewhere they don't run.
 const NO_CLI = process.platform === 'win32' && 'agent CLIs run only in a sandbox, which Windows doesn’t have yet';
@@ -522,7 +530,7 @@ test('agent CLIs where they can’t run: “macOS only for now”, can’t be pi
     await b.waitFor(`${ST}.getElementById('ai-codex')?.textContent.includes('macOS only for now')`, 15000);
     assert.equal(await b.eval(`${ST}.getElementById('ai-codex').hasAttribute('disabled')`), true, 'codex can\'t be picked');
     // The others aren't here: folded under More AI tools, which offers nothing to pick or install.
-    for (const id of ['opencode', 'cursor', 'qwen', 'amp', 'goose', 'droid', 'copilot']) {
+    for (const id of ['opencode', 'cursor', 'qwen', 'amp', 'goose', 'droid', 'copilot', 'pi']) {
       await b.waitFor(`!!${ST}.getElementById('more-${id}')`, 15000);
       assert.equal(await b.eval(`!!${ST}.getElementById('ai-${id}')`), false, `${id} has no row to pick`);
       assert.equal(await b.eval(`[...${ST}.getElementById('more-${id}').querySelectorAll('button')].every((x) => x.disabled)`), true, `${id} offers no install`);
@@ -620,40 +628,14 @@ if (args[0] === '--version') {
   } finally { await b.close(); fs.rmSync(bin, { recursive: true, force: true }); }
 });
 
-// Pi answers Ask with the providers the person set up in it: Meridian only picks the model, from
-// what `pi --list-models` names, and the answer comes in Pi's JSON mode with every tool off.
-test('Pi answers Ask with the model picked in Settings', { skip: NO_CLI }, async () => {
+// Pi in Ask is the person's own Pi as a live conversation (the RPC stand-in of
+// pi_stand_in.mjs answers its protocol): what the panel's send starts, and what Settings picked for
+// it, is what the process runs on. The panel renders the conversation itself (pi_chat.test.mjs).
+test('Pi in Ask: the model picked in Settings is what the conversation runs on', { skip: NO_CLI }, async () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-bin-'));
   const log = path.join(bin, 'log');
   fs.mkdirSync(log);
-  standIn(bin, 'pi', `const fs = require('fs'), path = require('path');
-const log = ${JSON.stringify(log)};
-const args = process.argv.slice(2);
-if (args[0] === '--list-models') {
-  console.log('provider  model             context  max-out  thinking  images');
-  console.log('zai       glm-5.4           200K     128K     yes       no');
-  console.log('homelab   qwen3.6-35b-a3b   32K      8K       no        no');
-} else {
-  const n = fs.readdirSync(log).filter((f) => f.includes('args')).length;
-  fs.writeFileSync(path.join(log, n + '.args'), args.map((a) => a + '\\n').join(''));
-  let stdin = '';
-  process.stdin.setEncoding('utf8');
-  process.stdin.on('data', (d) => { stdin += d; });
-  process.stdin.on('end', () => {
-    fs.writeFileSync(path.join(log, n + '.stdin'), stdin);
-    const model = args[args.indexOf('--model') + 1];
-    for (const event of [
-      { type: 'session', id: 's-1', cwd: process.cwd() },
-      { type: 'message_start', message: { role: 'user' } },
-      { type: 'message_update', usage: {}, assistantMessageEvent: { type: 'thinking_delta', delta: 'hidden' } },
-      { type: 'message_update', usage: {}, assistantMessageEvent: { type: 'text_delta', delta: 'Pi (' + model + ') heard: ' } },
-      { type: 'message_update', usage: {}, assistantMessageEvent: { type: 'text_delta', delta: stdin.split('\\n').pop() } },
-      { type: 'message_end', message: { role: 'assistant', stopReason: 'stop' } },
-      { type: 'agent_end', messages: [] },
-    ]) console.log(JSON.stringify(event));
-  });
-}
-`);
+  rpcPi(bin, log);
   const b = await launch(['about:blank'], { args: [`--meridian-agents-path=${bin}`] });
   try {
     await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
@@ -673,14 +655,101 @@ if (args[0] === '--list-models') {
     await b.eval('app.$.settings.hide()');
     await b.eval('app.$.tabstrip.runCommand(14, 0)');
     await b.waitFor(`app.$.ask.open && !!${AK}.getElementById('input')`);
-    await b.eval(`(() => { const i = ${AK}.getElementById('input'); i.value = 'hello pi'; ${AK}.getElementById('send').click(); })()`);
-    await b.waitFor(`[...${AK}.querySelectorAll('.msg.assistant')].pop()?.textContent.includes('Pi (homelab/qwen3.6-35b-a3b) heard: hello pi')`, 15000);
     assert.equal(await b.eval(`${AK}.getElementById('who').textContent`), 'Pi');
-    const args = fs.readFileSync(path.join(log, '0.args'), 'utf8').split('\n');
-    assert.deepEqual(args.slice(0, 2), ['--mode', 'json']);
-    for (const flag of ['--no-tools', '--no-extensions', '--no-mcp', '--no-skills', '--no-session']) assert.ok(args.includes(flag), flag);
-    assert.equal(args.includes('--agent'), false);
+    await b.eval(`(() => { const i = ${AK}.getElementById('input'); i.value = 'hello pi'; ${AK}.getElementById('send').click(); })()`);
+    // The send starts the conversation: one RPC process, on the model Settings picked, and the
+    // message reaches it as a prompt command.
+    await until(() => fs.existsSync(path.join(log, '1.stdin')), (v) => v);
+    const args = fs.readFileSync(path.join(log, '1.args'), 'utf8').split('\n');
+    assert.equal(args[0], '--mode');
+    assert.equal(args[1], 'rpc');
     assert.equal(args[args.indexOf('--model') + 1], 'homelab/qwen3.6-35b-a3b', args.join(' '));
-    assert.match(fs.readFileSync(path.join(log, '0.stdin'), 'utf8'), /hello pi$/);
+    assert.match(fs.readFileSync(path.join(log, '1.stdin'), 'utf8'), /"message":"hello pi"/);
   } finally { await b.close(); fs.rmSync(bin, { recursive: true, force: true }); }
+});
+
+// The person's own Pi is a managed install: ~/.local/bin/pi is a symlink into ~/.pi/agent, whose
+// launcher reads install/current-version and execs install/releases/<version>. Report 26.11.2026:
+// Ask answered "Pi: Could not read managed Pi version from
+// ~/.local/bin/../../.pi/agent/install/current-version" — the sandbox closes the home folder and
+// nothing had carved Pi's own out of it. The layout is rebuilt under a test home with the real
+// launcher, so what the sandbox lets through is what the person's Pi needs at start; the Ask
+// panel's send runs the conversation through the launcher into the release.
+test('Pi’s managed install (a symlinked launcher that reads its release) answers Ask', { skip: NO_CLI }, async () => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-pi-home-')));
+  const log = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-pi-log-'));
+  const install = path.join(home, '.pi', 'agent', 'install');
+  const release = path.join(install, 'releases', '9.9.9', 'node_modules', '.bin');
+  fs.mkdirSync(release, { recursive: true });
+  fs.writeFileSync(path.join(install, 'current-version'), '9.9.9\n');
+  // ~/.pi/agent/bin/pi, the launcher itself (verbatim; \${ escapes the template literal).
+  const launcher = `#!/bin/sh
+case "$0" in
+  */*) pi_launcher="$0" ;;
+  *) pi_launcher=$(command -v "$0") || exit 127 ;;
+esac
+while [ -L "$pi_launcher" ]; do
+  pi_link=$(readlink "$pi_launcher") || exit 1
+  case "$pi_link" in
+    /*) pi_launcher="$pi_link" ;;
+    *) pi_launcher=\${pi_launcher%/*}/$pi_link ;;
+  esac
+done
+pi_bin_dir=\${pi_launcher%/*}
+pi_agent_dir=\${pi_bin_dir%/*}
+pi_current_file=$pi_agent_dir/install/current-version
+if ! IFS= read -r pi_current_version < "$pi_current_file"; then
+  printf 'Could not read managed Pi version from %s.\n' "$pi_current_file" >&2
+  exit 1
+fi
+case "$pi_current_version" in
+  ""|.|..|*[!0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz._+-]*)
+    printf 'Managed Pi version file is invalid: %s\n' "$pi_current_file" >&2
+    exit 1
+    ;;
+esac
+pi_release_dir=$pi_agent_dir/install/releases/$pi_current_version
+pi_release_bin=$pi_release_dir/node_modules/.bin/pi
+if [ ! -x "$pi_release_bin" ]; then
+  printf 'Managed Pi executable is missing: %s\n' "$pi_release_bin" >&2
+  exit 1
+fi
+pi_node_bin=\${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin
+if [ -x "$pi_node_bin/node" ]; then
+  PATH=$pi_node_bin:$PATH
+  export PATH
+fi
+PI_MANAGED_INSTALL_ROOT=$pi_agent_dir/install
+export PI_MANAGED_INSTALL_ROOT
+exec "$pi_release_bin" "$@"`;
+  fs.mkdirSync(path.join(home, '.pi', 'agent', 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.pi', 'agent', 'bin', 'pi'), launcher, { mode: 0o755 });
+  rpcPi(release, log);
+  // ~/.local/bin/pi, as the person's: a relative symlink into the managed install.
+  fs.mkdirSync(path.join(home, '.local', 'bin'), { recursive: true });
+  fs.symlinkSync('../../.pi/agent/bin/pi', path.join(home, '.local', 'bin', 'pi'));
+  const b = await launch(['about:blank'], { args: [`--meridian-agents-path=${path.join(home, '.local', 'bin')}`, `--meridian-test-home=${home}`] });
+  try {
+    await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
+    await b.eval('app.$.tabstrip.runCommand(13, 0)');
+    await b.waitFor(`app.$.settings.open && !!${ST}.querySelector('[data-id="ai"]')`);
+    await b.click(`${ST}.querySelector('[data-id="ai"]')`);
+    await b.waitFor(`!!${ST}.getElementById('aiRows')`);
+    await b.click(`${ST}.getElementById('otherAgents')`);
+    await b.waitFor(`${ST}.getElementById('ai-pi')?.textContent.includes('Ready')`, 15000);
+    await b.eval(`${ST}.getElementById('ai-pi').click()`);
+    await b.waitFor(`${ST}.getElementById('ai-pi').classList.contains('on')`);
+    await b.eval('app.$.settings.hide()');
+    await b.eval('app.$.tabstrip.runCommand(14, 0)');
+    await b.waitFor(`app.$.ask.open && !!${AK}.getElementById('input')`);
+    await b.eval(`(() => { const i = ${AK}.getElementById('input'); i.value = 'hello managed pi'; ${AK}.getElementById('send').click(); })()`);
+    // The chat went through the launcher into the release: the RPC process there got the message.
+    await until(() => fs.existsSync(path.join(log, '1.stdin')), (v) => v);
+    const args = fs.readFileSync(path.join(log, '1.args'), 'utf8').split('\n');
+    assert.deepEqual(args.slice(0, 2), ['--mode', 'rpc']);
+    assert.match(fs.readFileSync(path.join(log, '1.stdin'), 'utf8'), /"message":"hello managed pi"/);
+  } finally {
+    await b.close();
+    for (const d of [home, log]) fs.rmSync(d, { recursive: true, force: true });
+  }
 });

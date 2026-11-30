@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Sun, 29 Nov 2026 14:46:44 +0300
+Subject: [PATCH 329/340] =?UTF-8?q?Meridian:=20pi=5Frpc.ts=20review=20fixe?=
+ =?UTF-8?q?s=20=E2=80=94=20tool=20names=20as=20mission=5Fhook.cc,=20only?=
+ =?UTF-8?q?=20a=20response=20closes=20a=20command,=20lines=20without=20LF?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ chrome/browser/meridian/ai/jsonl_process.cc   |  5 +++++
+ .../webui_browser/meridian/pi_rpc.ts          | 22 +++++++++++++------
+ 2 files changed, 20 insertions(+), 7 deletions(-)
+
+diff --git a/chrome/browser/meridian/ai/jsonl_process.cc b/chrome/browser/meridian/ai/jsonl_process.cc
+index 1314c2b1c8..e8bc6e53b7 100644
+--- a/chrome/browser/meridian/ai/jsonl_process.cc
++++ b/chrome/browser/meridian/ai/jsonl_process.cc
+@@ -120,6 +120,11 @@ class JsonlProcess::Core : public base::RefCountedThreadSafe<Core> {
+   // here — the declined task's Core reference is leaked, not destroyed,
+   // so nobody else would.
+   void KillAndReap() {
++    // This runs on Start()'s thread (often a browser thread), not the read
++    // loop's MAY_BLOCK task, and waitpid can block until the child dies —
++    // kill(-pid, SIGKILL) reaps quickly, but the call is still blocking.
++    base::ScopedBlockingCall blocking(FROM_HERE,
++                                      base::BlockingType::MAY_BLOCK);
+     const pid_t pid = process_.Pid();
+     kill(-pid, SIGKILL);
+     int status = 0;
+diff --git a/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts b/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
+index eb1e710538..aecf2e33d9 100644
+--- a/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
++++ b/chrome/browser/resources/webui_browser/meridian/pi_rpc.ts
+@@ -191,9 +191,9 @@ export function summarizeTool(name: string, args: unknown, cwd = ''): string {
+     const rest = name.slice(5);
+     const sep = rest.indexOf('__');
+     if (sep > 0) {
+-      // Underscores read as spaces, in both halves: "meridian › list tabs".
+-      summary = rest.slice(0, sep).replace(/_/g, ' ') + ' › ' +
+-          rest.slice(sep + 2).replace(/_/g, ' ');
++      // The server and the tool name stay as they are, the way
++      // mission_hook.cc summarizes them: "meridian › list_tabs".
++      summary = rest.slice(0, sep) + ' › ' + rest.slice(sep + 2);
+       const host = hostOf(a['url']);
+       if (host) {
+         summary += ' · ' + host;
+@@ -664,6 +664,13 @@ export class PiRpc {
+       handler(this.state_);
+     }
+     const r = obj(record);
++    // REVIEW-ME: docs/rpc.md calls bash_execution_update the only session
++    // event that repeats a command id — is gating on type === 'response'
++    // enough to keep every pending command open, or can some other record
++    // family carry an id that must never settle one?
++    if (r['type'] !== 'response') {
++      return;
++    }
+     const id = r['id'];
+     if (typeof id !== 'string') {
+       return;
+@@ -680,10 +687,11 @@ export class PiRpc {
+     }
+   }
+ 
+-  // Pi's stdout as it arrives, in chunks of any size. Records are cut on LF
+-  // (a CR before it is dropped); a buffer that already parses as a whole
+-  // JSON object is a full record too, because the C++ side cuts stdout on LF
+-  // and hands the line's text over without it. A line JSON.parse rejects is
++  // One record per call: a whole JSON object, with its trailing LF or
++  // without one — the C++ side cuts stdout on LF and hands the line's text
++  // over without it, so a leftover buffer that already parses as a whole
++  // JSON object is that no-LF case, and is the only fallback. Arbitrary
++  // chunks are not part of the contract. A line JSON.parse rejects is
+   // dropped, never thrown.
+   feed(chunk: string): void {
+     this.buffer_ += chunk;

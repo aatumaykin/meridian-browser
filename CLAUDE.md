@@ -104,3 +104,19 @@ script's list, not in by hand.
   profile's tabs).
 - **Tests:** `chromium/tests/*.test.mjs` (node + CDP, `harness.mjs`). Build with
   `chromium/build.sh`.
+- **Build politely:** the machine is the person's, not a build farm. While the person may be
+  at the Mac, cap the compilers (`autoninja -C out/Release -j 4 …`, `--local_jobs=4` in the
+  siso line) — a full-parallelism build (load ~20) makes the whole Mac stutter. Full
+  parallelism only overnight or when the person says the machine is free. Note: `build.sh`
+  starts `autoninja` without `-j`, so run its command by hand with the cap when it matters,
+  and `git am`/`apply.sh` regenerate resources, which touches timestamps and makes the next
+  build near-full again — budget hours, not minutes, for that case.
+- **The one branch: `my-fixes`.** All of the person's fixes live on it, rebased onto the live
+  upstream series — `origin/chromium-port` until 1.5.3, `origin/main` after it (the branch
+  still tracks the former; no one-off integration branches). Refresh:
+  `git fetch origin`, `git rebase origin/main` (conflicts land in the shared test files —
+  patch files never collide by name; the person's PRs merged upstream are dropped from the
+  1000+ range), `bash chromium/apply.sh`, build, `bash
+  chromium/tests/run.sh`. The person's patches are numbered 1000+, so they always apply
+  after upstream's series (0001–…) and a refresh never renumbers them. Pushing and PRs are
+  the person's own.
