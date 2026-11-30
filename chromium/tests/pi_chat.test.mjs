@@ -126,7 +126,9 @@ test('Pi in Ask: two spaces asking at once are each served on their own account'
     await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
     const piAccounts = async () => JSON.parse((await b.eval(`${H}.getAiAccounts()`)).json)
         .vendors.find((v) => v.id === 'pi').accounts;
-    assert.deepEqual((await piAccounts()).map((a) => a.label), ['Pi', 'Personal', 'Work']);
+    // The default account's label is the upstream design (a brand plus the
+    // folder name, like "Claude (~/.claude)"), not the person's old "Pi".
+    assert.deepEqual((await piAccounts()).map((a) => a.label), ['Pi (pi)', 'Personal', 'Work']);
     const idOf = async (label) => (await piAccounts()).find((a) => a.label === label).id;
     const { spaceId: personal } = await b.eval(`${H}.createSpace('Personal', '', '', '')`);
     const { spaceId: work } = await b.eval(`${H}.createSpace('Work', '', '', '')`);
