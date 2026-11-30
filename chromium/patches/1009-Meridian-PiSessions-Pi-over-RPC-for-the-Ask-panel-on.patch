@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Sun, 29 Nov 2026 20:45:33 +0300
-Subject: [PATCH 333/340] Meridian: PiSessions, Pi over RPC for the Ask panel
+Subject: [PATCH 472/480] Meridian: PiSessions, Pi over RPC for the Ask panel
  (one conversation per profile, Mission Control node)
 
 ---
@@ -23,10 +23,10 @@ Subject: [PATCH 333/340] Meridian: PiSessions, Pi over RPC for the Ask panel
  create mode 100644 chrome/browser/meridian/ai/pi_sessions.h
 
 diff --git a/chrome/browser/meridian/BUILD.gn b/chrome/browser/meridian/BUILD.gn
-index c2753c705a..17dbc6734f 100644
+index c2a952a2eb..5756919651 100644
 --- a/chrome/browser/meridian/BUILD.gn
 +++ b/chrome/browser/meridian/BUILD.gn
-@@ -378,6 +378,8 @@ source_set("meridian") {
+@@ -446,6 +446,8 @@ source_set("meridian") {
      "ai/local_agents.h",
      "ai/page_fetcher.cc",
      "ai/page_fetcher.h",
@@ -36,10 +36,10 @@ index c2753c705a..17dbc6734f 100644
      "mission/event_channel.h",
      "mission/mission_control.cc",
 diff --git a/chrome/browser/meridian/ai/ai_service.cc b/chrome/browser/meridian/ai/ai_service.cc
-index a5c52fa5aa..60a551a27c 100644
+index 2e5eb3572e..2720e8b21c 100644
 --- a/chrome/browser/meridian/ai/ai_service.cc
 +++ b/chrome/browser/meridian/ai/ai_service.cc
-@@ -23,6 +23,7 @@
+@@ -26,6 +26,7 @@
  #include "chrome/browser/meridian/ai/chats.h"
  #include "chrome/browser/meridian/ai/account_prefs.h"
  #include "chrome/browser/meridian/ai/local_agents.h"
@@ -47,7 +47,7 @@ index a5c52fa5aa..60a551a27c 100644
  #include "chrome/browser/meridian/ai/providers.h"
  #include "chrome/browser/meridian/ai/page_fetcher.h"
  #include "chrome/browser/meridian/ai/tidy.h"
-@@ -227,6 +228,19 @@ std::string Friendly(int status, const std::string& body) {
+@@ -230,6 +231,19 @@ std::string Friendly(int status, const std::string& body) {
  
  }  // namespace
  
@@ -67,7 +67,7 @@ index a5c52fa5aa..60a551a27c 100644
  struct AiService::Session {
    base::ListValue messages;
    // The same conversation as plain text, for other AIs (and for Claude after
-@@ -389,7 +403,8 @@ AiService::AiService(Profile* profile)
+@@ -392,7 +406,8 @@ AiService::AiService(Profile* profile)
      : profile_(profile),
        local_(std::make_unique<ai::LocalAgents>(profile)),
        chats_(std::make_unique<ai::ChatStore>(
@@ -77,7 +77,7 @@ index a5c52fa5aa..60a551a27c 100644
    // "Always" used to mean every AI: it stays for the one picked back then,
    // and the others are asked about once.
    PrefService* prefs = profile_->GetPrefs();
-@@ -1157,13 +1172,20 @@ void AiService::Chat(Request request, EventCallback events) {
+@@ -1240,17 +1255,29 @@ void AiService::Chat(Request request, EventCallback events) {
                                  : answers_with) +
            ")",
        events);
@@ -101,10 +101,7 @@ index a5c52fa5aa..60a551a27c 100644
 +    }
 +  }
    if (provider.empty()) {
-     const ai::Provider* signed_out = ai::FindProvider(SignedOutProvider());
-     session->events.Run(
-@@ -1176,6 +1198,11 @@ void AiService::Chat(Request request, EventCallback events) {
-                                    "model like Ollama."));
+     session->events.Run("error", NotReadyMessage());
      return;
    }
 +  if (pi_chat) {
@@ -115,7 +112,7 @@ index a5c52fa5aa..60a551a27c 100644
    if (provider != "api") {
      LocalChat(id, provider, request);
      return;
-@@ -1259,17 +1286,7 @@ void AiService::LocalChat(const std::string& id,
+@@ -1349,17 +1376,7 @@ void AiService::LocalChat(const std::string& id,
      turn.prompt += "<conversation_so_far>\n" + Neutralize(past) +
                     "</conversation_so_far>\n\n";
    }
@@ -132,9 +129,9 @@ index a5c52fa5aa..60a551a27c 100644
 -  }
 +  turn.prompt += PageContext(request, 60000);
    turn.prompt += request.text;
-   turn.system = request.system.empty() ? TextOnlySystem(request.mode)
-                                        : request.system;
-@@ -1484,6 +1501,7 @@ void AiService::Stop(const std::string& id) {
+   if (SeesImages(provider)) {
+     turn.images = request.images;
+@@ -1577,6 +1594,7 @@ void AiService::Stop(const std::string& id) {
    }
    it->second->stopped = true;
    it->second->stream.reset();
@@ -143,7 +140,7 @@ index a5c52fa5aa..60a551a27c 100644
    Rewind(it->second->messages);
    it->second->events.Run("done", "stopped");
 diff --git a/chrome/browser/meridian/ai/ai_service.h b/chrome/browser/meridian/ai/ai_service.h
-index ac827b1cdc..be11e13719 100644
+index a5541261cf..34e77ef327 100644
 --- a/chrome/browser/meridian/ai/ai_service.h
 +++ b/chrome/browser/meridian/ai/ai_service.h
 @@ -23,6 +23,7 @@
@@ -154,7 +151,7 @@ index ac827b1cdc..be11e13719 100644
  struct TidyPlan;
  struct TidyTab;
  }
-@@ -124,6 +125,8 @@ class AiService : public KeyedService {
+@@ -138,6 +139,8 @@ class AiService : public KeyedService {
    std::string DestinationOf(const std::string& provider) const;
  
    ai::LocalAgents& local() { return *local_; }
@@ -163,7 +160,7 @@ index ac827b1cdc..be11e13719 100644
    // Chat view conversations.
    ai::ChatStore& chats() { return *chats_; }
  
-@@ -200,9 +203,16 @@ class AiService : public KeyedService {
+@@ -241,9 +244,16 @@ class AiService : public KeyedService {
    std::unique_ptr<network::SimpleURLLoader> key_check_;
    std::unique_ptr<ai::LocalAgents> local_;
    std::unique_ptr<ai::ChatStore> chats_;
@@ -696,10 +693,10 @@ index 0000000000..62c1d642f7
 +
 +#endif  // CHROME_BROWSER_MERIDIAN_AI_PI_SESSIONS_H_
 diff --git a/chrome/browser/meridian/mission/mission_control.cc b/chrome/browser/meridian/mission/mission_control.cc
-index 0002c8767c..205d76b003 100644
+index 9ae1b0e795..fdef19d0ac 100644
 --- a/chrome/browser/meridian/mission/mission_control.cc
 +++ b/chrome/browser/meridian/mission/mission_control.cc
-@@ -379,7 +379,7 @@ MissionControl::Registration MissionControl::RegisterTerminal(
+@@ -385,7 +385,7 @@ MissionControl::Registration MissionControl::RegisterTerminal(
        {"claude", "Claude Code"}, {"codex", "Codex"}, {"gemini", "Gemini"},
        {"opencode", "OpenCode"}, {"copilot", "Copilot"}, {"cursor", "Cursor"},
        {"qwen", "Qwen Code"}, {"amp", "Amp"}, {"goose", "Goose"},
@@ -708,7 +705,7 @@ index 0002c8767c..205d76b003 100644
    node.label = kind;
    for (const auto& [id, name] : kNames) {
      if (kind == id) {
-@@ -390,8 +390,8 @@ MissionControl::Registration MissionControl::RegisterTerminal(
+@@ -396,8 +396,8 @@ MissionControl::Registration MissionControl::RegisterTerminal(
    node.status = "starting";
    node.in_shell = in_shell;
    node.dormant = in_shell;
@@ -719,7 +716,7 @@ index 0002c8767c..205d76b003 100644
      node.status_text = "Running · no live status";
    }
    out.node_id = node.id;
-@@ -411,7 +411,7 @@ MissionControl::Registration MissionControl::RegisterTerminal(
+@@ -421,7 +421,7 @@ MissionControl::Registration MissionControl::RegisterTerminal(
                         std::string());
      }
    }
@@ -728,7 +725,7 @@ index 0002c8767c..205d76b003 100644
      // A session that outlived a crash of the browser keeps the token it has.
      if (reuse_token.size() == 64 &&
          std::ranges::all_of(reuse_token, base::IsHexDigit<char>)) {
-@@ -584,7 +584,8 @@ void MissionControl::TerminalInput(const std::string& node_id,
+@@ -594,7 +594,8 @@ void MissionControl::TerminalInput(const std::string& node_id,
      SetStatus(*node, "thinking", "Working");
      Changed();
    }
@@ -739,26 +736,26 @@ index 0002c8767c..205d76b003 100644
      Changed();
    }
 diff --git a/chrome/browser/meridian/prefs.cc b/chrome/browser/meridian/prefs.cc
-index 7197e369e3..fdafbacc19 100644
+index ddbc33254d..bf86a8739e 100644
 --- a/chrome/browser/meridian/prefs.cc
 +++ b/chrome/browser/meridian/prefs.cc
-@@ -39,6 +39,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
-   registry->RegisterDictionaryPref(kAiCloudKeys);
+@@ -40,6 +40,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
    registry->RegisterStringPref(kAiCustomBase, std::string());
    registry->RegisterDictionaryPref(kAiModels);
+   registry->RegisterListPref(kAiTextOnly);
 +  registry->RegisterStringPref(kPiChatId, std::string());
 +  registry->RegisterStringPref(kPiChatSessionId, std::string());
    registry->RegisterBooleanPref(kAiOtherAgents, false);
    registry->RegisterListPref(kExplainedSystemAsks);
    registry->RegisterBooleanPref(kAiTidy, true);
 diff --git a/chrome/browser/meridian/prefs.h b/chrome/browser/meridian/prefs.h
-index bd85542ebc..0b63be140f 100644
+index 4205a1c40a..58e4014294 100644
 --- a/chrome/browser/meridian/prefs.h
 +++ b/chrome/browser/meridian/prefs.h
-@@ -76,6 +76,10 @@ inline constexpr char kAiCustomBase[] = "meridian.ai_custom_base";
- // The model picked per cloud provider (provider id -> model); missing = the
- // default.
- inline constexpr char kAiModels[] = "meridian.ai_models";
+@@ -79,6 +79,10 @@ inline constexpr char kAiModels[] = "meridian.ai_models";
+ // "<provider id>|<model>" of agent CLIs whose provider refused a request with
+ // an image in it: their runs are text only from then on (ai::Turn).
+ inline constexpr char kAiTextOnly[] = "meridian.ai_text_only";
 +// The Ask panel's Pi conversation: its id (a UUID, fixed on the first start)
 +// and Pi's own session id in it (a resume finds the conversation again).
 +inline constexpr char kPiChatId[] = "meridian.pi_chat_id";
@@ -767,10 +764,10 @@ index bd85542ebc..0b63be140f 100644
  inline constexpr char kAiTidy[] = "meridian.ai_tidy";
  // Holding Shift over a link shows a summary of the page (needs the Claude
 diff --git a/chrome/browser/meridian/sidebar.mojom b/chrome/browser/meridian/sidebar.mojom
-index 41c7d1925e..93de1a1115 100644
+index 2ffb7e616e..c04b5d1f11 100644
 --- a/chrome/browser/meridian/sidebar.mojom
 +++ b/chrome/browser/meridian/sidebar.mojom
-@@ -614,6 +614,10 @@ interface SidebarPage {
+@@ -632,6 +632,10 @@ interface SidebarPage {
    ExplainSystemAsk(string kind) => ();
    // The built-in AI streams: "text" (a delta), "tool", "done" or "error".
    OnAiEvent(string session_id, string type, string text);
@@ -781,7 +778,7 @@ index 41c7d1925e..93de1a1115 100644
    // Mission Control (mission_control.h): its snapshot as JSON on every
    // change; an in-window notice when an agent waits while Meridian is in
    // front; open it on a node (a notification was clicked).
-@@ -925,8 +929,14 @@ interface SidebarHandler {
+@@ -988,8 +992,14 @@ interface SidebarHandler {
    SearchUrl(string keyword, string terms) => (string url);
    AiStop(string session_id);
    AiReset(string session_id);
@@ -799,10 +796,10 @@ index 41c7d1925e..93de1a1115 100644
    GetAllowedAi() => (array<AllowedAi> allowed);
    ForgetAiConsent(string id);
 diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
-index f1df9db1a6..0e2d5691b9 100644
+index ae720b3713..d69b54865a 100644
 --- a/chrome/browser/meridian/sidebar_handler.cc
 +++ b/chrome/browser/meridian/sidebar_handler.cc
-@@ -62,6 +62,7 @@
+@@ -66,6 +66,7 @@
  #include "chrome/browser/meridian/ai/accounts.h"
  #include "chrome/browser/meridian/ai/chats.h"
  #include "chrome/browser/meridian/ai/local_agents.h"
@@ -810,7 +807,7 @@ index f1df9db1a6..0e2d5691b9 100644
  #include "chrome/browser/meridian/ai/process_runner.h"
  #include "chrome/browser/meridian/ai/providers.h"
  #include "chrome/browser/meridian/ai/tidy.h"
-@@ -324,6 +325,11 @@ SidebarHandler::SidebarHandler(
+@@ -336,6 +337,11 @@ SidebarHandler::SidebarHandler(
            mission::MissionControlFactory::GetForProfile(browser->GetProfile())) {
      mission_observation_.Observe(mission);
    }
@@ -822,7 +819,7 @@ index f1df9db1a6..0e2d5691b9 100644
    StartArchiveTimer();
    prefs_.Init(browser->GetProfile()->GetPrefs());
    for (const char* pref :
-@@ -966,6 +972,19 @@ void SidebarHandler::OnMissionToast(const std::string& node_id,
+@@ -1043,6 +1049,19 @@ void SidebarHandler::OnMissionToast(const std::string& node_id,
    }
  }
  
@@ -842,7 +839,7 @@ index f1df9db1a6..0e2d5691b9 100644
  void SidebarHandler::GetMissionState(GetMissionStateCallback callback) {
    mission::MissionControl* mission =
        mission::MissionControlFactory::GetForProfile(browser_->GetProfile());
-@@ -1740,13 +1759,23 @@ void SidebarHandler::AiChatWith(const std::string& session_id,
+@@ -1866,13 +1885,23 @@ void SidebarHandler::AiChatWith(const std::string& session_id,
  void SidebarHandler::GetAiStatus(GetAiStatusCallback callback) {
    AiService* ai = AiServiceFactory::GetForProfile(browser_->GetProfile());
    if (!ai) {
@@ -868,7 +865,7 @@ index f1df9db1a6..0e2d5691b9 100644
        },
        ai->GetWeakPtr(), std::move(callback)));
  }
-@@ -2175,6 +2204,28 @@ void SidebarHandler::AiReset(const std::string& session_id) {
+@@ -2345,6 +2374,28 @@ void SidebarHandler::AiReset(const std::string& session_id) {
    }
  }
  
@@ -898,10 +895,10 @@ index f1df9db1a6..0e2d5691b9 100644
  bool SidebarHandler::ShowSettings(BrowserWindowInterface* browser) {
    auto it = Handlers().find(browser);
 diff --git a/chrome/browser/meridian/sidebar_handler.h b/chrome/browser/meridian/sidebar_handler.h
-index 346033b1d5..309c62f955 100644
+index 39836b6288..572300e72e 100644
 --- a/chrome/browser/meridian/sidebar_handler.h
 +++ b/chrome/browser/meridian/sidebar_handler.h
-@@ -17,6 +17,7 @@
+@@ -18,6 +18,7 @@
  #include "build/build_config.h"
  #include "components/prefs/pref_change_registrar.h"
  #include "chrome/browser/meridian/ai/ai_service.h"
@@ -909,7 +906,7 @@ index 346033b1d5..309c62f955 100644
  #include "chrome/browser/meridian/archive_service.h"
  #include "chrome/browser/meridian/arc_import.h"
  #include "chrome/browser/meridian/downloads_tracker.h"
-@@ -59,6 +60,7 @@ class SidebarHandler : public mojom::SidebarHandler,
+@@ -60,6 +61,7 @@ class SidebarHandler : public mojom::SidebarHandler,
                         public SidebarService::Observer,
                         public ArchiveService::Observer,
                         public mission::MissionControl::Observer,
@@ -917,7 +914,7 @@ index 346033b1d5..309c62f955 100644
                         public TabStripModelObserver,
                         public Updater::Observer {
   public:
-@@ -293,6 +295,8 @@ class SidebarHandler : public mojom::SidebarHandler,
+@@ -323,6 +325,8 @@ class SidebarHandler : public mojom::SidebarHandler,
                bool with_page) override;
    void AiStop(const std::string& session_id) override;
    void AiReset(const std::string& session_id) override;
@@ -926,7 +923,7 @@ index 346033b1d5..309c62f955 100644
    void GetAiStatus(GetAiStatusCallback callback) override;
    void GetAiProviders(bool fresh, GetAiProvidersCallback callback) override;
    void AddAiKey(const std::string& key, AddAiKeyCallback callback) override;
-@@ -446,6 +450,10 @@ class SidebarHandler : public mojom::SidebarHandler,
+@@ -507,6 +511,10 @@ class SidebarHandler : public mojom::SidebarHandler,
                        const std::string& title,
                        const std::string& body) override;
  
@@ -937,7 +934,7 @@ index 346033b1d5..309c62f955 100644
    TabStripModel* model();
    mojom::SidebarStatePtr BuildState();
    void OnArcRead(std::string source,
-@@ -544,6 +552,8 @@ class SidebarHandler : public mojom::SidebarHandler,
+@@ -621,6 +629,8 @@ class SidebarHandler : public mojom::SidebarHandler,
    base::ScopedObservation<mission::MissionControl,
                            mission::MissionControl::Observer>
        mission_observation_{this};

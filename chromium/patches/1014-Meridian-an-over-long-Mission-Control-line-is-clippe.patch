@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Mon, 30 Nov 2026 11:04:57 +0300
-Subject: [PATCH 338/340] Meridian: an over-long Mission Control line is
+Subject: [PATCH 477/480] Meridian: an over-long Mission Control line is
  clipped, not dropped; the REVIEW-ME round resolved
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -130,10 +130,10 @@ index 33263d7085..db4ac3d341 100644
        if (up && sock) {
          sock.write(line);
 diff --git a/chrome/browser/meridian/ai/ai_service.cc b/chrome/browser/meridian/ai/ai_service.cc
-index ff1318f4f8..069e4fc18b 100644
+index 164b40c206..e7c5746ca0 100644
 --- a/chrome/browser/meridian/ai/ai_service.cc
 +++ b/chrome/browser/meridian/ai/ai_service.cc
-@@ -1181,10 +1181,7 @@ void AiService::Chat(Request request, EventCallback events) {
+@@ -1264,10 +1264,7 @@ void AiService::Chat(Request request, EventCallback events) {
    // bookkeeping — the conversation lives in Pi. Chat view (⌥⌘J)
    // conversations ("chat-…", ChatStore's) are not this conversation: they stay
    // on the text path (design §2.4: Pi's saved chats have no "folder +
@@ -163,10 +163,10 @@ index e8bc6e53b7..0929265852 100644
      const pid_t pid = process_.Pid();
      int status = 0;
 diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
-index b38e03877b..4210ca7c03 100644
+index 63e58b6c33..dd3ac31e9d 100644
 --- a/chrome/browser/meridian/sidebar_handler.cc
 +++ b/chrome/browser/meridian/sidebar_handler.cc
-@@ -475,9 +475,10 @@ void SidebarHandler::MaybePeek(tabs::TabInterface* tab) {
+@@ -531,9 +531,10 @@ void SidebarHandler::MaybePeek(tabs::TabInterface* tab) {
    // be one. A tab the page opened in the background ("Open Link in New
    // Tab", ⌘-click) is a Today tab instead: a Peek nobody displays is a tab
    // that opened nowhere, its sidebar row gone as soon as the verdict lands.
@@ -178,13 +178,13 @@ index b38e03877b..4210ca7c03 100644
 +  // are not looking at is that same ghost, while a Today row keeps the tab
 +  // findable.
    bool shown = tab == model()->GetActiveTab();
-   bool peek = shown && from_page &&
-       !net::registry_controlled_domains::SameDomainOrHost(
+   bool peek = shown && from_page && to.SchemeIsHTTPOrHTTPS() &&
+               !net::registry_controlled_domains::SameDomainOrHost(
 diff --git a/chrome/browser/resources/webui_browser/meridian/ask.html.ts b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
-index c332afa9a0..d5e301adbb 100644
+index 1d3239e1d1..35af6e4316 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ask.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
-@@ -129,9 +129,6 @@ export function getHtml(this: MeridianAskElement) {
+@@ -133,9 +133,6 @@ export function getHtml(this: MeridianAskElement) {
        </div>`)}
    </div>
    ${this.request_ ? html`
