@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Mon, 30 Nov 2026 00:59:39 +0300
-Subject: [PATCH 337/340] =?UTF-8?q?Meridian:=20Pi=20in=20Ask=20=E2=80=94?=
+Subject: [PATCH 476/480] =?UTF-8?q?Meridian:=20Pi=20in=20Ask=20=E2=80=94?=
  =?UTF-8?q?=20review=20follow-ups=20(a=20stale=20open=20error=20clears,=20?=
  =?UTF-8?q?two=20resolved=20REVIEW-ME=20markers)?=
 MIME-Version: 1.0
@@ -26,10 +26,10 @@ through it) and the one-level account enumerator for ~/.pi/agent-*
  3 files changed, 9 insertions(+), 11 deletions(-)
 
 diff --git a/chrome/browser/meridian/ai/accounts.cc b/chrome/browser/meridian/ai/accounts.cc
-index feb2b227e8..2344ac91dc 100644
+index 0a131c70b9..f176d839bb 100644
 --- a/chrome/browser/meridian/ai/accounts.cc
 +++ b/chrome/browser/meridian/ai/accounts.cc
-@@ -142,9 +142,6 @@ const std::vector<AccountVendor>& AccountVendors() {
+@@ -163,9 +163,6 @@ const std::vector<AccountVendor>& AccountVendors() {
             "gemini",
             {},
             {"gemini"}},
