@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Tue, 1 Dec 2026 08:56:20 +0300
+Subject: [PATCH 481/481] Meridian: the fork's own updater release key
+
+kReleaseKey now carries this fork's Ed25519 public half (the private key
+lives in the macOS Keychain, service "Meridian Release Key"). Upstream's
+key stays in upstream's repo: an installed Meridian only accepts
+SHA256SUMS signed with its own key, so the fork's releases must be signed
+with the fork's key. A first signed install is needed once; after that the
+updater takes releases from this chain.
+---
+ chrome/browser/meridian/update_check.h | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/chrome/browser/meridian/update_check.h b/chrome/browser/meridian/update_check.h
+index 947fd7c5dc..0626791472 100644
+--- a/chrome/browser/meridian/update_check.h
++++ b/chrome/browser/meridian/update_check.h
+@@ -29,9 +29,18 @@ inline constexpr char kFeed[] =
+ // (~/.config/meridian/release-ed25519.pem); the updater trusts no checksum
+ // without that signature.
+ inline constexpr std::array<uint8_t, 32> kReleaseKey = {
+-    0x13, 0xcd, 0x41, 0x36, 0xe0, 0x51, 0x0d, 0xe9, 0x38, 0x33, 0xae,
+-    0xe4, 0x03, 0x80, 0xab, 0x64, 0x96, 0x79, 0xd8, 0x71, 0xb8, 0x52,
+-    0x19, 0xa2, 0x1f, 0x2d, 0xf3, 0x20, 0xcf, 0x17, 0xc5, 0xb6};
++    0xd1,
++    0xc3,
++    0xec,
++    0xc9,
++    0xa0,
++    0x11,
++    0xaf,
++    0x4b,
++    0x65,
++    0x10,
++    0x43,
++    0x13, 0x3d, 0xf6, 0x14, 0x61, 0x41, 0xa7, 0xe6, 0x1b, 0xaa, 0xa5, 0xa8, 0x3a, 0xfc, 0x64, 0xc4, 0xf3, 0x15, 0x68, 0xd6, 0xdd};
+ 
+ // Where package.sh writes the version inside Meridian.app ("0.5.1"), before
+ // signing, so it is sealed with the rest of the bundle.
