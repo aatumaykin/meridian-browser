@@ -1,5 +1,6 @@
-// Link previews: Shift held alone over a link shows Claude's summary of the page, loaded without
-// cookies; links to this computer are refused; summaries are cached. Only Shift alone counts (real
+// Link previews: Shift held alone over a link shows the answering AI's summary of the page, loaded
+// without cookies; the card names who answered, and the summary is asked for in the browser's
+// language; links to this computer are refused; summaries are cached. Only Shift alone counts (real
 // key events): not a capital typed in a field with the pointer over a link, not Shift right after
 // typing, not ⌘⇧; and a page with no text shows no card at all.
 import { test } from 'node:test';
@@ -133,6 +134,13 @@ test('link previews: Shift over a link, no cookies, no local addresses, cached',
     assert.ok(hits.some((h) => h.url === '/'), 'the tab itself got the cookie first');
     assert.match(asked[asked.length - 1].messages[0].content, /<untrusted_page_content url="http:\/\/127\.0\.0\.1:\d+\/article" title="Khachapuri Guide">\nHow to bake it/);
     assert.equal(asked[asked.length - 1].model, 'claude-haiku-5-5');
+    // The summary is asked for in the browser's language: whatever the app
+    // resolved (the page's lang is the app locale; on macOS it is the
+    // system's — --lang is ignored there).
+    const lang = await b.eval(`document.documentElement.lang`);
+    assert.match(asked[asked.length - 1].system, new RegExp(`Answer in the user's browser language: ${lang}\\.`));
+    // The card names the AI that answered.
+    assert.equal(await b.eval(`${card}.querySelector('.lp-note')?.textContent`), '✦ Summary by Claude');
 
     // Off the link: the card goes.
     move(600, 500);
@@ -173,5 +181,108 @@ test('link previews: Shift over a link, no cookies, no local addresses, cached',
     ws?.close();
     await b.close(); site.close(); api.close();
     fs.rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+// The card names the AI that answered (here a stand-in Pi, the only agent
+// installed), and the summary is asked for in the browser's language.
+test('link previews: the note names who answered; the summary is written in the browser’s language', { skip: process.platform === 'win32' && 'the stand-in Pi is a Python script' }, async () => {
+  const site = http.createServer((req, res) => {
+    if (req.url === '/article') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      return res.end('<title>Khachapuri Guide</title><p>Cheese, egg, dough.</p>');
+    }
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(`<title>Links</title><body style="margin:0">
+      <a id="a" href="/article" style="position:absolute;left:40px;top:40px;font-size:40px">Article</a>`);
+  });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  const port = site.address().port;
+  const runs = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-pi-'));
+  const log = path.join(runs, 'answer.jsonl');
+  // A stand-in Pi: signed in (its models list), answers as one JSON line,
+  // remembering the system prompt and the prompt it was asked.
+  const FAKE_PI = `#!/usr/bin/python3
+import json, sys
+args = sys.argv[1:]
+if '--version' in args:
+    print('pi 1.7.0'); sys.exit(0)
+if '--list-models' in args:
+    print('provider  model  context  max-out  thinking  images')
+    print('anthropic  claude-haiku-5-5  200K  32K  no  yes'); sys.exit(0)
+prompt = sys.stdin.read()
+system = args[args.index('--system-prompt') + 1] if '--system-prompt' in args else ''
+with open(${JSON.stringify(log)}, 'a') as f:
+    f.write(json.dumps({'system': system, 'prompt': prompt}) + chr(10))
+print(json.dumps({'type': 'message_update', 'assistantMessageEvent': {'type': 'text_delta', 'delta': 'Страница о выпечке хачапури.'}}), flush=True)
+print(json.dumps({'type': 'message_end', 'message': {'role': 'assistant', 'stopReason': 'stop'}}), flush=True)
+`;
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-bin-'));
+  fs.writeFileSync(path.join(bin, 'pi'), FAKE_PI, { mode: 0o755 });
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-home-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-'));
+  fs.mkdirSync(path.join(profile, 'Default'));
+  // Pi picked in Settings › AI: the coding-agent CLIs are opt-in, so the pick
+  // (not Automatic) is what makes Pi answer.
+  fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ meridian: { ai_provider: 'pi' } }));
+  const b = await launch([`http://127.0.0.1:${port}/`], { profile, args: [
+    `--meridian-agents-path=${bin}`, `--meridian-agent-home=${home}`,
+    `--meridian-preview-allow-hosts=127.0.0.1:${port}`,
+  ] });
+  const card = `app.shadowRoot.getElementById('linkPreview')`;
+  const bubble = `app.shadowRoot.getElementById('statusBubble')`;
+  let ws;
+  try {
+    await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
+    let t;
+    for (let i = 0; i < 50 && !t; i++) {
+      t = (await (await fetch(`${b.base}/json/list`)).json()).find((x) => x.type === 'page' && x.url === `http://127.0.0.1:${port}/`);
+      if (!t) await sleep(100);
+    }
+    ws = new WebSocket(t.webSocketDebuggerUrl);
+    await new Promise((r) => ws.onopen = r);
+    let id = 0;
+    const move = (x, y) => ws.send(JSON.stringify({ id: ++id, method: 'Input.dispatchMouseEvent', params: { type: 'mouseMoved', x, y, modifiers: 0 } }));
+    // Real key events, as the keyboard sends them (CDP modifiers: Shift 8).
+    const KEYS = { Shift: ['ShiftLeft', 16, 8] };
+    let mods = 0;
+    const send = (method, params) => new Promise((r) => { const n = ++id; const on = (m) => { if (JSON.parse(m.data).id === n) { ws.removeEventListener('message', on); r(); } }; ws.addEventListener('message', on); ws.send(JSON.stringify({ id: n, method, params })); });
+    const down = async (k) => {
+      const [code, vk, bit] = KEYS[k];
+      mods |= bit;
+      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk, modifiers: mods });
+    };
+    const up = async (k) => {
+      const [code, vk, bit] = KEYS[k];
+      mods &= ~bit;
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk, modifiers: mods });
+    };
+    // Shift held alone for a while (Arc's gesture), then let go.
+    const holdShift = async (ms = 800) => { await down('Shift'); await sleep(ms); await up('Shift'); };
+    const hover = async (x, y, text) => {
+      for (let i = 0; i < 20 && !(await b.eval(`${bubble}.textContent.includes(${JSON.stringify(text)})`)); i++) { move(x + i, y); await sleep(250); }
+      await b.waitFor(`${bubble}.textContent.includes(${JSON.stringify(text)})`);
+    };
+
+    await hover(60, 60, '/article');
+    await holdShift();
+    // Pi answered, and the card says so instead of naming Claude.
+    await b.waitFor(`${card}?.textContent.includes('Страница о выпечке хачапури.')`);
+    assert.equal(await b.eval(`${card}.querySelector('.lp-note')?.textContent`), '✦ Summary by Pi');
+    // Pi was asked for the summary in the browser's language — whatever the
+    // app resolved (the page's lang is the app locale) — with the page's
+    // text in the prompt.
+    const lang = await b.eval(`document.documentElement.lang`);
+    const answers = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const answer = answers[answers.length - 1];
+    assert.match(answer.system, new RegExp(`Answer in the user's browser language: ${lang}\\.`));
+    assert.match(answer.prompt, /<untrusted_page_content url="http:\/\/127\.0\.0\.1:\d+\/article"/);
+  } finally {
+    ws?.close();
+    await b.close(); site.close();
+    fs.rmSync(profile, { recursive: true, force: true });
+    fs.rmSync(bin, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(runs, { recursive: true, force: true });
   }
 });
