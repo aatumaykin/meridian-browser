@@ -15,6 +15,8 @@ find_clip="$(mktemp)"; pbpaste -pboard find > "$find_clip" 2>/dev/null || true
 trap 'pbcopy < "$clip" 2>/dev/null; pbcopy -pboard find < "$find_clip" 2>/dev/null; rm -f "$clip" "$find_clip"' EXIT
 # The Workbench page (chrome://workbench) from the current UI sources.
 "$HERE/../tools/workbench_assets.sh" "$(meridian_resources "$OUT")/workbench" >/dev/null || fail=1
+# New UI strings must go through t() (I18N_DESIGN.md): part of every run.
+node "$HERE/../tools/check_i18n.mjs" || fail=1
 "$OUT/meridian_unittests" --gtest_brief=1 2>&1 | tail -2 || fail=1
 cd "$HERE" || exit 1
 args=(--test --test-force-exit --test-timeout=90000)

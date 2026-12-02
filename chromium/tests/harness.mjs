@@ -251,6 +251,14 @@ export async function launch(urls = [], { profile: keep, args = [], firstRun = f
   // Never the real Arc, Chrome or any other browser: an empty folder unless a test gives its own.
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-empty-'));
   leftovers.add(empty);
+  // The UI's language follows the macOS app language (l10n_util_mac: the system's; --lang and
+  // Local State cannot pin it — chrome_resource_bundle_helper.cc). Pin it per process the way a
+  // person's `open --args` would: NSArgumentDomain. Chromium takes `-AppleLanguages` for a
+  // (nameless) switch and the plist value `(en-US)` for a startup URL — the http://(en-us)/ tab,
+  // closed right after the UI connects. i18n.test.mjs passes its own `(ru)` to cover the other
+  // language, so this stays out of its way.
+  const pinned = process.platform === 'darwin' && !args.includes('-AppleLanguages');
+  if (pinned) args = ['-AppleLanguages', '(en-US)', ...args];
   for (const sw of ['arc', 'chrome', 'brave', 'edge', 'vivaldi', 'opera', 'yandex', 'firefox', 'safari'].map((k) => `--meridian-${k}-dir`)) {
     if (!args.some((a) => a.startsWith(sw + '='))) args = [...args, `${sw}=${empty}`];
   }
@@ -307,6 +315,78 @@ export async function launch(urls = [], { profile: keep, args = [], firstRun = f
   };
   try { await ours(); } catch (err) { proc.kill(); throw err; }
   const cdp = await new Cdp(ui.webSocketDebuggerUrl).open();
+  // Close the tab the language pin opened (Chromium read the plist value as a URL): it has no
+  // place in the tabs a test asked for. It turns up with the window's other startup tabs, so
+  // poll for it briefly, then wait for the sidebar to settle without it. A launch that never
+  // shows it (an old binary, a tour holding tabs back) just moves on.
+  if (pinned || args.includes('-AppleLanguages')) {
+    // Chromium drops a chrome://newtab startup URL the moment another URL arg
+    // exists — and the pin's (en-US) tab is one — so those tabs are made here
+    // instead, while the pin's tab still holds the window open. (Chromium's
+    // own rule, not ours: even without the pin it drops the newtab next to any
+    // other URL.)
+    const newtabs = urls.filter((u) => /^chrome:\/\/newtab\/?$/.test(u));
+    for (let i = 0; i < 50 && newtabs.length; i++) {
+      let ready;
+      try { ready = await evalUi(cdp, '!!app.$.tabstrip?.tabStripService_'); } catch {}
+      if (ready) {
+        for (const u of newtabs) {
+          await evalUi(cdp, `app.$.tabstrip.tabStripService_.createTabAt(null, ${JSON.stringify(u)}).then(() => true)`).catch(() => {});
+        }
+        break;
+      }
+      await sleep(100);
+    }
+    const junk = `[...${SB}.querySelectorAll('meridian-tab-row')].find((r) => r.tab.url.startsWith('http://('))?.tab.id`;
+    for (let i = 0; i < 50; i++) {
+      let id;
+      try { id = await evalUi(cdp, junk); } catch {}
+      if (id !== undefined) {
+        // The pin's tab alone would take the window with it when closed — an
+        // empty session, a fresh profile — so the tab a person's window would
+        // have had is made first.
+        const alone = await evalUi(cdp, `[...${SB}.querySelectorAll('meridian-tab-row')].length === 1`).catch(() => false);
+        if (alone) {
+          await evalUi(cdp, `app.$.tabstrip.tabStripService_.createTabAt(null, 'chrome://newtab/').then(() => true)`).catch(() => {});
+          for (let j = 0; j < 50; j++) {
+            let two;
+            try { two = await evalUi(cdp, `[...${SB}.querySelectorAll('meridian-tab-row')].length >= 2`); } catch { two = false; }
+            if (two) break;
+            await sleep(100);
+          }
+        }
+        await evalUi(cdp, `app.$.tabstrip.tabStripService_.closeNodes([${JSON.stringify(id)}])`).catch(() => {});
+        for (let j = 0; j < 50; j++) {
+          let gone;
+          try { gone = await evalUi(cdp, `![...${SB}.querySelectorAll('meridian-tab-row')].some((r) => r.tab.url.startsWith('http://('))`); } catch {}
+          if (gone) break;
+          await sleep(100);
+        }
+        // Closing a tab archives it (the app's rule), and the pin's tab has no
+        // place in a test's archive either: forget it in the background once it
+        // lands there — the launch itself stays out of the way of tests with
+        // their own timers (the auto-archive one especially).
+        void (async () => {
+          for (let j = 0; j < 30; j++) {
+            let deleted;
+            try { deleted = await evalUi(cdp, `app.$.tabstrip.handler_.searchArchive('').then((r) => { const e = r.tabs.find((x) => x.url.startsWith('http://(')); return e ? app.$.tabstrip.handler_.deleteArchived(e.id).then(() => true) : false; })`); } catch { deleted = false; }
+            if (deleted) {
+              for (let k = 0; k < 50; k++) {
+                let gone;
+                try { gone = await evalUi(cdp, `app.$.tabstrip.handler_.searchArchive('').then((r) => !r.tabs.some((x) => x.url.startsWith('http://(')))`); } catch { gone = true; }
+                if (gone) return;
+                await sleep(100);
+              }
+              return;
+            }
+            await sleep(100);
+          }
+        })();
+        break;
+      }
+      await sleep(100);
+    }
+  }
   const exited = () => proc.exitCode !== null || proc.signalCode !== null ?
       Promise.resolve() : new Promise((r) => proc.once('exit', r));
   const b = {

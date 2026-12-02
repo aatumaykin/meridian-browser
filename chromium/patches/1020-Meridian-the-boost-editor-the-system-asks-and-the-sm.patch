@@ -1,0 +1,1350 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Wed, 2 Dec 2026 08:50:16 +0300
+Subject: [PATCH 484/484] Meridian: the boost editor, the system asks and the
+ small sheets join the dictionaries (i18n part 4)
+
+Part 4, the last of the string work: the app menu and the open-in,
+reading-mode and link-preview toasts (app.html.ts), the boost editor
+with Zap and the eyedropper's words, the Try Claude card, the report
+sheet's chrome (the report body stays English on purpose: it goes to
+GitHub for a developer to read), the theme editor, the Mac password
+ask, the system permission asks' words, the allow-sheet mock, the AI
+consent sheet, the update sheet, and the showcase's five cards, their
+titles and texts keyed rather than inline.
+
+With this no string of the browser's own panels is an English literal
+(the lint's baseline holds only technical ones: URLs, bangs, a hex
+note). improve_words.ts keeps its own ru/en switch as before - it is
+a prompt's words, not chrome. The dictionaries grew to their final
+1079 keys with these sheets.
+---
+ .../resources/webui_browser/app.html.ts       | 56 +++++++------
+ .../webui_browser/meridian/ai_consent.html.ts | 20 +++--
+ .../webui_browser/meridian/allow_mock.html.ts |  8 +-
+ .../meridian/boost_editor.html.ts             | 55 ++++++-------
+ .../webui_browser/meridian/boost_editor.ts    | 39 +++++-----
+ .../meridian/boost_magic.html.ts              |  5 +-
+ .../webui_browser/meridian/boost_magic.ts     |  5 +-
+ .../webui_browser/meridian/mac_ask.html.ts    |  3 +-
+ .../webui_browser/meridian/mac_ask.ts         | 63 ++++++++-------
+ .../webui_browser/meridian/report.html.ts     | 34 ++++----
+ .../webui_browser/meridian/report.ts          |  8 +-
+ .../webui_browser/meridian/showcase.html.ts   | 15 ++--
+ .../webui_browser/meridian/showcase.ts        | 26 +++----
+ .../webui_browser/meridian/system_ask.ts      | 78 ++++++++-----------
+ .../meridian/theme_editor.html.ts             | 22 +++---
+ .../webui_browser/meridian/try_claude.html.ts | 33 ++++----
+ .../meridian/update_sheet.html.ts             | 17 ++--
+ 17 files changed, 249 insertions(+), 238 deletions(-)
+
+diff --git a/chrome/browser/resources/webui_browser/app.html.ts b/chrome/browser/resources/webui_browser/app.html.ts
+index 8cb9564b67..42f339af3f 100644
+--- a/chrome/browser/resources/webui_browser/app.html.ts
++++ b/chrome/browser/resources/webui_browser/app.html.ts
+@@ -6,6 +6,7 @@ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {WebuiBrowserAppElement} from './app.js';
+ import {icon} from './meridian/icons.js';
++import {t} from './meridian/i18n.js';
+ import {tr} from './meridian/improve_words.js';
+ import {keyText} from './meridian/keys.js';
+ 
+@@ -19,7 +20,8 @@ export function getHtml(this: WebuiBrowserAppElement) {
+        they are the same elements on every system). -->
+   <div id="winTopBar">
+     <div id="winTopLeft">
+-      <button id="meridianMenuButton" class="top-btn" title="Meridian menu"
++      <button id="meridianMenuButton" class="top-btn"
++          title="${t('app.menu_title')}"
+           @click="${this.onMeridianMenuClick_}">
+         <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+             stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+@@ -29,18 +31,18 @@ export function getHtml(this: WebuiBrowserAppElement) {
+     </div>
+     <div id="winTopCenter"></div>
+     <div class="win-caption">
+-      <button class="win-cap" title="Minimize"
++      <button class="win-cap" title="${t('app.minimize')}"
+           @click="${this.onMinimizeClick_}">
+         <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10"
+             stroke="currentColor" stroke-width="1"/></svg>
+       </button>
+-      <button class="win-cap" title="Maximize"
++      <button class="win-cap" title="${t('app.maximize')}"
+           @click="${this.onWinMaximizeClick_}">
+         <svg width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5"
+             width="9" height="9" fill="none" stroke="currentColor"
+             stroke-width="1"/></svg>
+       </button>
+-      <button class="win-cap win-close" title="Close"
++      <button class="win-cap win-close" title="${t('app.close')}"
+           @click="${this.onCloseClick_}">
+         <svg width="10" height="10" viewBox="0 0 10 10"><path
+             d="M0 0l10 10M10 0L0 10" stroke="currentColor"
+@@ -69,10 +71,11 @@ export function getHtml(this: WebuiBrowserAppElement) {
+         </cr-button>
+       </div>
+ </if>
+-      <button id="sidebarToggle" class="top-btn" title="Hide Sidebar${keyText(' (⌘S)')}"
++      <button id="sidebarToggle" class="top-btn"
++          title="${t('app.hide_sidebar')}${keyText(' (⌘S)')}"
+           @click="${this.onSidebarToggleClick_}">${icon('sidebar', 17)}</button>
+       <span id="privateBadge" class="private-badge"
+-          ?hidden="${!this.private_}">Private</span>
++          ?hidden="${!this.private_}">${t('app.private')}</span>
+       <div class="grow"></div>
+       <cr-icon-button id="backButton" iron-icon="cr:arrow-back"
+           ?disabled="${this.backButtonDisabled_}" @click="${this.onBackClick_}"
+@@ -90,9 +93,9 @@ export function getHtml(this: WebuiBrowserAppElement) {
+     </div>
+     <div id="urlPill" role="button" tabindex="0"
+         class="${this.reloadOrStopIcon_ === 'icon-clear' ? 'loading' : ''}"
+-        title="Edit URL${keyText(' (⌘L)')}" @click="${this.onUrlPillClick_}">
++        title="${t('app.edit_url')}${keyText(' (⌘L)')}" @click="${this.onUrlPillClick_}">
+       <span class="host ${this.urlHost_ ? '' : 'placeholder'}"><bdi dir="ltr">${
+-          this.urlHost_ || 'Search or enter URL'}</bdi></span>
++          this.urlHost_ || t('app.search_or_enter')}</bdi></span>
+       <button id="designerToolsButton" class="pill-btn"
+           title="${tr('Инструменты дизайнера', 'Designer tools')}${
+               keyText(' · ⇧⌘X')}"
+@@ -101,13 +104,15 @@ export function getHtml(this: WebuiBrowserAppElement) {
+           @click="${this.onDesignerToolsClick_}">
+         ${icon('lens', 15)}
+       </button>
+-      <button id="copyLinkButton" class="pill-btn" title="Copy Link${keyText(' (⇧⌘C)')}"
++      <button id="copyLinkButton" class="pill-btn"
++          title="${t('app.copy_link')}${keyText(' (⇧⌘C)')}"
+           ?hidden="${!this.showLocationIconButton_}"
+           @click="${this.onCopyLinkClick_}">
+         ${icon(this.copyLinkIcon_(), 15)}
+       </button>
+       <cr-button id="locationIconButton" type="button" class="pill-btn"
+-          title="Site controls" ?hidden="${!this.showLocationIconButton_}"
++          title="${t('app.site_controls')}"
++          ?hidden="${!this.showLocationIconButton_}"
+           @click="${this.onLocationIconClick_}">
+         ${icon('sliders', 15)}
+       </cr-button>
+@@ -227,7 +232,7 @@ export function getHtml(this: WebuiBrowserAppElement) {
+       <span class="mt-title">${this.missionToast_.title}</span>
+       ${this.missionToast_.nodeId ? html`
+         <button id="missionToastShow"
+-            @click="${this.onMissionToastShowClick_}">Show</button>` : ''}
++            @click="${this.onMissionToastShowClick_}">${t('app.toast_show')}</button>` : ''}
+     </div>` : ''}
+   <meridian-tidy id="tidy"
+       @meridian-tidy-apply="${this.onMeridianTidyApply_}"></meridian-tidy>
+@@ -236,20 +241,22 @@ export function getHtml(this: WebuiBrowserAppElement) {
+     <div class="split-button" id="littleOpen">
+       <button id="openInMeridian"
+           title="${this.littleSpace_() ?
+-              `Open in Meridian, in ${this.littleSpace_()!.name}` :
+-              'Open in Meridian'}"
++              t('app.open_in_meridian_in', {space: this.littleSpace_()!.name}) :
++              t('app.open_in_meridian')}"
+           @click="${this.onOpenInMeridianClick_}">
+         ${this.littleSpace_() ? html`
+           ${this.littleSpace_()!.icon ? html`
+             <span class="emoji">${this.littleSpace_()!.icon}</span>` : html`
+             <span class="dot" style="background:${this.littleSpace_()!.color}">
+             </span>`}
+-          <span class="name">Open in ${this.littleSpace_()!.name}</span>` :
+-          html`<span class="name">Open in Meridian</span>`}
++          <span class="name">${
++              t('app.open_in', {space: this.littleSpace_()!.name})}</span>` :
++          html`<span class="name">${t('app.open_in_meridian')}</span>`}
+       </button>
+       ${this.littleSpaces_.length > 1 ? html`
+         <button id="littleSpace" class="more ${this.littleMenu_ ? 'open' : ''}"
+-            aria-label="Open in another space" title="Open in another space"
++            aria-label="${t('app.open_in_another_space')}"
++            title="${t('app.open_in_another_space')}"
+             aria-haspopup="menu" aria-expanded="${this.littleMenu_}"
+             @click="${this.onLittleSpaceClick_}"
+             @keydown="${this.onLittleSpaceKeydown_}">
+@@ -257,9 +264,9 @@ export function getHtml(this: WebuiBrowserAppElement) {
+         </button>` : ''}
+     </div>
+     ${this.littleMenu_ ? html`
+-      <div id="littleSpaces" role="menu" aria-label="Open in space"
++      <div id="littleSpaces" role="menu" aria-label="${t('app.open_in_space')}"
+           @keydown="${this.onSpaceMenuKeydown_}">
+-        <div class="menu-title">Open in</div>
++        <div class="menu-title">${t('app.open_in_title')}</div>
+         ${this.littleSpaces_.map(s => html`
+           <button class="little-space" role="menuitem" data-space="${s.id}"
+               aria-current="${s.id === this.littleSpaceId_}"
+@@ -273,10 +280,10 @@ export function getHtml(this: WebuiBrowserAppElement) {
+   </div>
+   ${this.peekMenu_ ? html`
+     <div id="peekSpaces" class="space-menu" role="menu"
+-        aria-label="Open as tab in space"
++        aria-label="${t('app.open_as_tab_in_space')}"
+         style="left:${this.peekMenu_.x}px;top:${this.peekMenu_.y}px"
+         @keydown="${this.onSpaceMenuKeydown_}">
+-      <div class="menu-title">Open as tab in</div>
++      <div class="menu-title">${t('app.open_as_tab_in')}</div>
+       ${this.peekMenu_.spaces.map(s => html`
+         <button class="little-space" role="menuitem" data-space="${s.id}"
+             @click="${this.onPeekSpacePickClick_}">
+@@ -321,22 +328,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
+           @mouseleave="${this.onPreviewMouseleave_}">
+         <div class="lp-head">
+           <span class="lp-host">${this.preview_.host}</span>
+-          <button class="lp-close" title="Close"
++          <button class="lp-close" title="${t('app.close')}"
+               @click="${this.onPreviewCloseClick_}">×</button>
+         </div>
+         ${this.preview_.title ? html`
+           <div class="lp-title">${this.preview_.title}</div>` : ''}
+         ${this.preview_.loading ? html`
+-          <div class="lp-summary lp-muted">Reading the page…</div>` : ''}
++          <div class="lp-summary lp-muted">${t('app.reading_page')}</div>` : ''}
+         ${this.preview_.error ? html`
+           <div class="lp-summary lp-error">${this.preview_.error}</div>` : ''}
+         ${this.preview_.summary ? html`
+           <div class="lp-summary">${this.preview_.summary}</div>` : ''}
+         <div class="lp-foot">
+           ${this.preview_.provider ? html`
+-            <span class="lp-note">✦ Summary by ${this.preview_.provider}</span>` : ''}
++            <span class="lp-note">✦ ${
++                t('app.summary_by', {provider: this.preview_.provider})}</span>` : ''}
+           <button id="linkPreviewOpen" class="lp-open"
+-              @click="${this.onPreviewOpenClick_}">Open</button>
++              @click="${this.onPreviewOpenClick_}">${t('app.open')}</button>
+         </div>
+       </div>` : ''}
+   </div>
+diff --git a/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts b/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts
+index c96f2f4f94..d1d82bdc01 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {MeridianAiConsentElement} from './ai_consent.js';
++import {t} from './i18n.js';
+ import {icon} from './icons.js';
+ 
+ export function getHtml(this: MeridianAiConsentElement) {
+@@ -13,24 +14,21 @@ export function getHtml(this: MeridianAiConsentElement) {
+   <div id="card" role="alertdialog" aria-labelledby="title" tabindex="-1">
+     <header>
+       <span class="badge">${icon('sparkles', 18)}</span>
+-      <div id="title">This goes to <b id="to">${this.to_}</b></div>
++      <div id="title">${t('ai_consent.title_a')}<b id="to">${this.to_}</b></div>
+     </header>
+-    <p>Meridian's AI features send what you ask, and the page or tabs they
+-      work with, to this service on the internet. Nothing has been sent yet.
+-    </p>
+-    <p class="muted">Choose once: Meridian remembers it. You can change it in
+-      Settings › AI.</p>
++    <p>${t('ai_consent.body')}</p>
++    <p class="muted">${t('ai_consent.hint')}</p>
+     <div class="choices">
+       <button id="send" class="btn primary" @click="${this.onSendClick_}">
+-        Send</button>
++        ${t('ai_consent.send')}</button>
+       <button id="always" class="btn" @click="${this.onAlwaysClick_}">
+-        Always send, don't ask</button>
++        ${t('ai_consent.always')}</button>
+       <button id="other" class="btn" @click="${this.onOtherClick_}">
+-        Use another AI…</button>
++        ${t('ai_consent.other')}</button>
+       <button id="off" class="btn" @click="${this.onOffClick_}">
+-        Turn AI features off</button>
++        ${t('ai_consent.off')}</button>
+       <button id="cancel" class="btn quiet" @click="${this.onCancelClick_}">
+-        Cancel</button>
++        ${t('ai_consent.cancel')}</button>
+     </div>
+   </div>
+ </div>
+diff --git a/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts b/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts
+index cb08a9db3c..6fc87fde7b 100644
+--- a/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {MeridianAllowMockElement} from './allow_mock.js';
++import {t} from './i18n.js';
+ 
+ export function getHtml(this: MeridianAllowMockElement) {
+   return html`<!--_html_template_start_-->
+@@ -12,9 +13,10 @@ export function getHtml(this: MeridianAllowMockElement) {
+   <div class="bar"><i></i><i></i><i></i></div>
+   <div class="body">
+     <div class="who"><span class="logo"></span>
+-      Allow Claude to use Meridian?</div>
+-    <p>Open a tab, read the page…</p>
+-    <div class="acts"><span>Deny</span><span class="allow">Allow</span></div>
++      ${t('allow_mock.title')}</div>
++    <p>${t('allow_mock.text')}</p>
++    <div class="acts"><span>${t('allow_mock.deny')}</span><span class="allow">${
++        t('allow_mock.allow')}</span></div>
+   </div>
+ </div>
+ <!--_html_template_end_-->`;
+diff --git a/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts b/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts
+index 28a7172239..75c6a3d43e 100644
+--- a/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {MeridianBoostEditorElement} from './boost_editor.js';
++import {t} from './i18n.js';
+ import {icon} from './icons.js';
+ import {tr, zapName, zapSelector} from './improve_words.js';
+ 
+@@ -21,7 +22,7 @@ ${this.boost_ ? html`
+     @keydown="${this.onCardKeydown_}" @click="${this.onCardClick_}">
+   <div class="main" ?inert="${this.codeOpen_}">
+     <div class="head">
+-      <button id="close" class="close" title="Close"
++      <button id="close" class="close" title="${t('boost.close')}"
+           @click="${this.onCloseClick_}">
+         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+           <circle cx="8" cy="8" r="7.9" fill="currentColor"></circle>
+@@ -30,12 +31,13 @@ ${this.boost_ ? html`
+         </svg></button>
+       <div class="title">
+         <input id="name" class="name" .value="${this.nameValue_()}"
+-            spellcheck="false" maxlength="40" aria-label="Boost name"
++            spellcheck="false" maxlength="40"
++            aria-label="${t('boost.name_label')}"
+             ?readonly="${!this.renaming_}"
+             @click="${this.onNameClick_}" @change="${this.onNameChange_}"
+             @blur="${this.onNameBlur_}">
+         <button id="more" class="chev ${this.menuOpen_ ? 'on' : ''}"
+-            title="Boost menu" aria-haspopup="menu"
++            title="${t('boost.menu')}" aria-haspopup="menu"
+             @click="${this.onMoreClick_}">
+           <svg width="11" height="7" viewBox="0 0 11 7" aria-hidden="true">
+             <path d="M1 1l4.5 4.5L10 1" fill="none" stroke="currentColor"
+@@ -43,7 +45,7 @@ ${this.boost_ ? html`
+                 stroke-linejoin="round"></path>
+           </svg></button>
+       </div>
+-      <button id="reset" class="reset" title="Back to the site’s look"
++      <button id="reset" class="reset" title="${t('boost.reset')}"
+           @click="${this.onResetClick_}">
+         <svg class="anim spin" width="14" height="16" viewBox="0 0 14 16"
+             aria-hidden="true">
+@@ -57,7 +59,7 @@ ${this.boost_ ? html`
+       ${this.menuOpen_ ? html`
+         <div id="menu" class="menu" role="menu">
+           <button id="rename" role="menuitem" @click="${this.onRenameClick_}">
+-            Rename</button>
++            ${t('boost.rename')}</button>
+           <button id="enabled" role="menuitem" class="${this.boost_.enabled ? 'on' : ''}"
+               @click="${this.onEnabledClick_}">${this.enabledTitle_()}</button>
+           <div class="menu-sep"></div>
+@@ -77,7 +79,7 @@ ${this.boost_ ? html`
+             <button id="remix" class="line remix-card" @click="${this.onRemixClick_}">
+               <span class="remix-head">
+                 <span class="remix-title">${tr('Ремикс', 'Remix')}</span>
+-                <span class="count">beta</span>
++                <span class="count">${t('boost.beta')}</span>
+               </span>
+               <span class="remix-sub">${tr('Этот сайт как приложение',
+                   'This site as an app')}</span>
+@@ -87,7 +89,7 @@ ${this.boost_ ? html`
+         </div>` : ''}
+ 
+       <div id="pad" class="pad ${this.dragging_ ? 'drag' : ''} ${this.boost_.tint < 0 ? 'grey' : ''}"
+-          title="Colour: the big dot tints the page, the small one its dark parts"
++          title="${t('boost.pad_title')}"
+           @pointerdown="${this.onPadPointerdown_}">
+         <div class="field" style="${this.washStyle_()}">
+           ${this.orbitShown_() ? html`
+@@ -113,7 +115,7 @@ ${this.boost_ ? html`
+ 
+       <div class="tiles">
+         <button id="dark" class="tile ${this.boost_.dark ? 'on' : ''}"
+-            title="Dark or light" @click="${this.onDarkClick_}">
++            title="${t('boost.dark')}" @click="${this.onDarkClick_}">
+           <svg class="anim bulb" width="10" height="17" viewBox="0 0 10 17"
+               fill="none" stroke="currentColor" stroke-width="1.25"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+@@ -121,7 +123,7 @@ ${this.boost_ ? html`
+             <path d="M3.1 13.9h3.8M3.3 15.7h3.4"/>
+           </svg></button>
+         <button id="adjust" class="tile ${this.adjustOpen_ ? 'on' : ''}"
+-            title="Brightness, contrast, saturation"
++            title="${t('boost.adjust')}"
+             @click="${this.onAdjustClick_}">
+           <svg class="anim sliders" width="15" height="13" viewBox="0 0 15 13"
+               fill="none" stroke="currentColor" stroke-width="1.25"
+@@ -132,7 +134,7 @@ ${this.boost_ ? html`
+             <rect class="k3" x="8.1" y="9.5" width="3.4" height="2.6" rx="1.3"/>
+           </svg></button>
+         <button id="noColour" class="tile ${this.boost_.tint < 0 ? 'idle' : ''}"
+-            title="No colour" @click="${this.onNoColourClick_}">
++            title="${t('boost.no_colour')}" @click="${this.onNoColourClick_}">
+           <svg class="anim ban" width="15" height="15" viewBox="0 0 15 15"
+               fill="none" stroke="currentColor" stroke-width="1.25"
+               stroke-linecap="round" aria-hidden="true">
+@@ -141,20 +143,20 @@ ${this.boost_ ? html`
+       </div>
+       ${this.adjustOpen_ ? html`
+         <div class="adjust">
+-          <label>Brightness<input id="brightness" type="range" min="50"
++          <label>${t('boost.brightness')}<input id="brightness" type="range" min="50"
+               max="150" data-key="brightness"
+               .value="${this.adjustValue_('brightness')}"
+               @input="${this.onAdjustInput_}"></label>
+-          <label>Contrast<input id="contrast" type="range" min="50" max="150"
++          <label>${t('boost.contrast')}<input id="contrast" type="range" min="50" max="150"
+               data-key="contrast" .value="${this.adjustValue_('contrast')}"
+               @input="${this.onAdjustInput_}"></label>
+-          <label>Saturation<input id="saturation" type="range" min="0"
++          <label>${t('boost.saturation')}<input id="saturation" type="range" min="0"
+               max="200" data-key="saturation"
+               .value="${this.adjustValue_('saturation')}"
+               @input="${this.onAdjustInput_}"></label>
+         </div>` : ''}
+ 
+-      <div class="fonts" role="group" aria-label="Font">
++      <div class="fonts" role="group" aria-label="${t('boost.font')}">
+         ${this.fonts_.map(f => html`
+           <button class="font ${f.on ? 'on' : ''}" data-font="${f.name}"
+               title="${f.label}"
+@@ -164,7 +166,7 @@ ${this.boost_ ? html`
+ 
+       <div class="pair">
+         <button id="size" class="tile wide step${this.sizeStep_()}"
+-            title="Change text size" @click="${this.onSizeClick_}">
++            title="${t('boost.size')}" @click="${this.onSizeClick_}">
+           <span class="val">${this.sizeLabel_()}</span>
+         </button>
+         <button id="case" class="tile wide step${this.caseStep_()}"
+@@ -186,12 +188,12 @@ ${this.boost_ ? html`
+         <div class="zap">
+           <button class="zap-name" data-index="${i}" title="${zapSelector(z)}"
+               @click="${this.onZapPeekClick_}">${zapName(z)}</button>
+-          <button class="zap-x" data-index="${i}" title="Show it again"
++          <button class="zap-x" data-index="${i}" title="${t('boost.zap_show')}"
+               @click="${this.onZapRemoveClick_}">${icon('x', 12)}</button>
+         </div>`)}
+ 
+       <button id="code" class="line" @click="${this.onCodeClick_}">
+-        <span class="grow">Code</span>
++        <span class="grow">${t('boost.code')}</span>
+         <span class="braces anim" aria-hidden="true"><i>{</i><i>}</i></span>
+       </button>
+ 
+@@ -236,28 +238,28 @@ ${this.boost_ ? html`
+               stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+               stroke-linejoin="round"></path>
+         </svg>
+-        <span>Back</span></button>
++        <span>${t('boost.back')}</span></button>
+       <div class="seg" role="tablist">
+         <button id="segCss" role="tab" class="${this.codeTab_ === 'css' ? 'on' : ''}"
+             aria-selected="${this.codeTab_ === 'css'}"
+-            data-tab="css" @click="${this.onTabClick_}">CSS</button>
++            data-tab="css" @click="${this.onTabClick_}">${t('boost.css')}</button>
+         <button id="segJs" role="tab" class="${this.codeTab_ === 'js' ? 'on' : ''}"
+             aria-selected="${this.codeTab_ === 'js'}"
+-            data-tab="js" @click="${this.onTabClick_}">JS</button>
++            data-tab="js" @click="${this.onTabClick_}">${t('boost.js')}</button>
+       </div>
+     </div>
+     <div class="editor">
+       <textarea id="css" class="${this.codeTab_ === 'css' ? 'on' : ''}"
+-          spellcheck="false" aria-label="CSS"
+-          placeholder="/* CSS for this site, e.g. */&#10;header { display: none; }"
++          spellcheck="false" aria-label="${t('boost.css')}"
++          placeholder="${t('boost.css_placeholder')}"
+           .value="${this.boost_.css}"></textarea>
+       <textarea id="js" class="${this.codeTab_ === 'js' ? 'on' : ''}"
+-          spellcheck="false" aria-label="JavaScript"
+-          placeholder="// JavaScript: runs from the next load"
++          spellcheck="false" aria-label="${t('boost.javascript')}"
++          placeholder="${t('boost.js_placeholder')}"
+           .value="${this.boost_.js}"></textarea>
+     </div>
+     <div class="tools">
+-      <button id="pick" class="tool" title="Pick a colour from the screen"
++      <button id="pick" class="tool" title="${t('boost.pick')}"
+           @click="${this.onPickClick_}">
+         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+           <path d="M12.9 1.1a2 2 0 0 1 2 2c0 .5-.2 1-.6 1.4l-1.6 1.6.5.5c.3.3.3.7 0 1s-.7.3-1 0l-.4-.4-5.9 5.9c-.3.3-.6.4-1 .5l-1.5.3-.9.9c-.3.3-.7.3-1 0s-.3-.7 0-1l.9-.9.3-1.5c.1-.4.2-.7.5-1L9.1 4.5l-.4-.4c-.3-.3-.3-.7 0-1s.7-.3 1 0l.5.5 1.6-1.6c.3-.6.7-.9 1.1-.9z"
+@@ -265,7 +267,8 @@ ${this.boost_ ? html`
+           <path d="M9.6 5.6L4 11.2c-.2.2-.3.4-.3.6l-.2 1 1-.2c.2 0 .4-.1.6-.3l5.6-5.6"
+               fill="#ededed"></path>
+         </svg></button>
+-      <button id="codeSave" class="tool" title="Apply (JavaScript from the next load)"
++      <button id="codeSave" class="tool"
++          title="${t('boost.apply')}"
+           @click="${this.onCodeSaveClick_}">
+         <svg width="18" height="18" viewBox="0 0 18 18" fill="none"
+             stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"
+diff --git a/chrome/browser/resources/webui_browser/meridian/boost_editor.ts b/chrome/browser/resources/webui_browser/meridian/boost_editor.ts
+index d004c5daba..8370dcb16a 100644
+--- a/chrome/browser/resources/webui_browser/meridian/boost_editor.ts
++++ b/chrome/browser/resources/webui_browser/meridian/boost_editor.ts
+@@ -17,6 +17,7 @@ import type {Boost, SidebarHandlerInterface} from '../sidebar.mojom-webui.js';
+ 
+ import {getCss} from './boost_editor.css.js';
+ import {getHtml} from './boost_editor.html.js';
++import {t} from './i18n.js';
+ import {improveInRussian, improveWords, zapSelector} from './improve_words.js';
+ import {REMIX_NAME, remixEnabled, remixFor} from './remix.js';
+ 
+@@ -375,7 +376,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+   }
+ 
+   protected enabledTitle_(): string {
+-    return this.boost_?.enabled ? 'Turn off' : 'Turn on';
++    return this.boost_?.enabled ? t('boost.turn_off') : t('boost.turn_on');
+   }
+ 
+   // The pad, as Arc's: the hues around its rim, the colour's knob at the
+@@ -506,7 +507,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+   // deepens with each step.
+   protected sizeLabel_(): string {
+     const size = this.boost_?.size || 100;
+-    return size === 100 ? 'Size' : `${size} %`;
++    return size === 100 ? t('boost.size_label') : `${size} %`;
+   }
+ 
+   protected sizeStep_(): number {
+@@ -515,7 +516,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+ 
+   protected caseLabel_(): string {
+     const c = this.boost_?.textCase || '';
+-    return c === 'lower' ? 'aa' : c === 'upper' ? 'AA' : 'Case';
++    return c === 'lower' ? 'aa' : c === 'upper' ? 'AA' : t('boost.case');
+   }
+ 
+   protected caseStep_(): number {
+@@ -524,9 +525,9 @@ export class MeridianBoostEditorElement extends CrLitElement {
+ 
+   protected caseTitle_(): string {
+     const c = this.boost_?.textCase || '';
+-    return c === 'lower' ? 'Lower case' :
+-        c === 'upper'    ? 'Upper case' :
+-                           'Text as the site has it';
++    return c === 'lower' ? t('boost.case_lower') :
++        c === 'upper'    ? t('boost.case_upper') :
++                           t('boost.case_none');
+   }
+ 
+   protected zapCount_(): string {
+@@ -534,7 +535,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+   }
+ 
+   protected zapLabel_(): string {
+-    return this.zapping_ ? 'Zapping… Esc to stop' : 'Zap';
++    return this.zapping_ ? t('boost.zapping') : t('boost.zap');
+   }
+ 
+   protected words_() {
+@@ -549,17 +550,19 @@ export class MeridianBoostEditorElement extends CrLitElement {
+       return this.words_().button;
+     }
+     if (this.signingIn_) {
+-      return 'Waiting for you to sign in…';
++      return t('boost.waiting_signin');
+     }
+     // "Sign in to Claude to use AI" for Claude Code.
+     return this.aiSignIn_ ?
+-        `Sign in to ${this.aiSignInLabel_.replace(/ Code$/, '')} to use AI` :
++        t('boost.signin_to_use', {
++          name: this.aiSignInLabel_.replace(/ Code$/, ''),
++        }) :
+         this.words_().setUp;
+   }
+ 
+   // Who answers: "Improve with Claude Code".
+   protected improveTitle_(): string {
+-    return this.aiLabel_ ? `Improve with ${this.aiLabel_}` : '';
++    return this.aiLabel_ ? t('boost.improve_with', {name: this.aiLabel_}) : '';
+   }
+ 
+   // Under the button before the first run: what one click does, and who.
+@@ -585,13 +588,12 @@ export class MeridianBoostEditorElement extends CrLitElement {
+     const {ok, error} = await this.handler_.runAiSetup(id, 'login');
+     if (!ok) {
+       this.noteError_ = true;
+-      this.note_ = error || 'Terminal didn’t open.';
++      this.note_ = error || t('boost.terminal_failed');
+       return;
+     }
+     this.signingIn_ = true;
+     this.noteError_ = false;
+-    this.note_ = `Finish signing in to ${this.aiSignInLabel_} in the ` +
+-        'Terminal window that just opened.';
++    this.note_ = t('boost.finish_signin', {name: this.aiSignInLabel_});
+     const start = Date.now();
+     this.stopSignInPoll_();
+     this.signInPoll_ = setInterval(async () => {
+@@ -621,7 +623,8 @@ export class MeridianBoostEditorElement extends CrLitElement {
+   }
+ 
+   protected deleteLabel_(): string {
+-    return this.confirmDelete_ ? 'Click again to delete' : 'Delete boost';
++    return this.confirmDelete_ ? t('boost.delete_confirm') :
++                                 t('boost.delete');
+   }
+ 
+   // ------------------------------------------------------------ Events
+@@ -895,7 +898,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+                       },
+                     }).EyeDropper;
+     if (!Dropper) {
+-      this.codeNote_ = 'No eyedropper here.';
++      this.codeNote_ = t('boost.no_eyedropper');
+       return;
+     }
+     let hex = '';
+@@ -911,7 +914,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+     }
+     area.setRangeText(hex, area.selectionStart, area.selectionEnd, 'end');
+     area.focus();
+-    this.codeNote_ = `${hex} — the hammer applies it`;
++    this.codeNote_ = t('boost.hex_note', {hex});
+   }
+ 
+   // The hammer: the code goes on the page (the CSS at once, the JavaScript
+@@ -921,8 +924,8 @@ export class MeridianBoostEditorElement extends CrLitElement {
+     const js = this.shadowRoot.querySelector<HTMLTextAreaElement>('#js');
+     const jsChanged = (js?.value || '') !== (this.boost_?.js || '');
+     this.change_({css: css?.value || '', js: js?.value || ''});
+-    this.codeNote_ = jsChanged ? 'Applied. JavaScript runs from the next load.' :
+-                                 'Applied.';
++    this.codeNote_ = jsChanged ? t('boost.applied_js') :
++                                 t('boost.applied');
+   }
+ 
+   protected async onImproveClick_() {
+diff --git a/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts b/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts
+index 8e5099e2d3..cce33991a5 100644
+--- a/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {MeridianBoostMagicElement} from './boost_magic.js';
++import {t} from './i18n.js';
+ import {icon} from './icons.js';
+ 
+ export function getHtml(this: MeridianBoostMagicElement) {
+@@ -19,9 +20,9 @@ export function getHtml(this: MeridianBoostMagicElement) {
+ <div id="pill" class="pill" role="status" aria-live="polite">
+   <span class="spark">${icon('sparkles', 14)}</span>
+   ${this.state === 'done' ? html`
+-    <span class="text"><b>${this.doneText_ || 'Done'}</b></span>
++    <span class="text"><b>${this.doneText_ || t('boost_magic.done')}</b></span>
+     <button id="magicUndo" class="undo" @click="${this.onUndoClick_}">
+-      Undo</button>` : html`
++      ${t('boost_magic.undo')}</button>` : html`
+     <span class="text"><b>${this.label_}</b>${this.detail_ ? html`
+       <span class="detail">${this.detail_}</span>` : ''}</span>
+     ${this.stopLabel_ ? html`
+diff --git a/chrome/browser/resources/webui_browser/meridian/boost_magic.ts b/chrome/browser/resources/webui_browser/meridian/boost_magic.ts
+index 47e579b769..9721ae7f04 100644
+--- a/chrome/browser/resources/webui_browser/meridian/boost_magic.ts
++++ b/chrome/browser/resources/webui_browser/meridian/boost_magic.ts
+@@ -6,6 +6,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {getCss} from './boost_magic.css.js';
+ import {getHtml} from './boost_magic.html.js';
++import {t} from './i18n.js';
+ 
+ // What the Boost editor says about a running Improve with AI.
+ export interface BoostMagicState {
+@@ -95,10 +96,10 @@ export class MeridianBoostMagicElement extends CrLitElement {
+     this.watch_();
+     this.place_();
+     if (s.state === 'running') {
+-      this.label_ = s.label || 'Looking at the page…';
++      this.label_ = s.label || t('boost_magic.looking');
+       this.detail_ = s.detail || '';
+       this.stop_ = s.stop || null;
+-      this.stopLabel_ = s.stop ? (s.stopLabel || 'Enough, keep this') : '';
++      this.stopLabel_ = s.stop ? (s.stopLabel || t('boost_magic.enough')) : '';
+       if ((s.applied || 0) > this.applied_) {
+         this.reveal_();
+       }
+diff --git a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
+index 7c1e12f57f..19aded58ed 100644
+--- a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {MeridianMacAskElement} from './mac_ask.js';
++import {t} from './i18n.js';
+ 
+ export function getHtml(this: MeridianMacAskElement) {
+   return html`<!--_html_template_start_-->
+@@ -15,7 +16,7 @@ export function getHtml(this: MeridianMacAskElement) {
+     <div class="title">${this.look_.title}</div>
+     ${this.look_.text ? html`<p>${this.look_.text}</p>` : ''}
+     ${this.look_.style === 'keychain' ? html`
+-      <div class="field"><span>Password:</span><i>••••••••</i></div>` : ''}
++      <div class="field"><span>${t('mac_ask.password')}</span><i>••••••••</i></div>` : ''}
+   </div>
+   <div class="acts">
+     ${this.look_.buttons.map(b => html`
+diff --git a/chrome/browser/resources/webui_browser/meridian/mac_ask.ts b/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
+index a6e003778c..8939b720fc 100644
+--- a/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
++++ b/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
+@@ -13,6 +13,7 @@ import type {PropertyValues, TemplateResult} from '//resources/lit/v3_0/lit.roll
+ import {getCss} from './mac_ask.css.js';
+ import {macAskGlyph} from './mac_ask_glyphs.js';
+ import {getHtml} from './mac_ask.html.js';
++import {t} from './i18n.js';
+ 
+ export interface MacAskLook {
+   // 'alert': macOS's centered question; 'banner': a notification's;
+@@ -29,54 +30,52 @@ export interface MacAskLook {
+ // What macOS shows for each kind. `app`: the browser whose keychain item it
+ // is ("Chrome", "Arc").
+ export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
+-  const why =
+-      'Once Meridian has access, websites will be able to ask you for access.';
++  const why = t('mac_ask.why');
+   switch (kind) {
+     case 'camera':
+       return {
+         style: 'alert',
+         icon: 'camera',
+-        title: '“Meridian” would like to access the camera.',
++        title: t('mac_ask.camera_title'),
+         text: why,
+-        buttons: ['Don’t Allow', 'Allow'],
+-        press: 'Allow',
++        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
++        press: t('mac_ask.allow'),
+       };
+     case 'microphone':
+       return {
+         style: 'alert',
+         icon: 'mic',
+-        title: '“Meridian” would like to access the microphone.',
++        title: t('mac_ask.mic_title'),
+         text: why,
+-        buttons: ['Don’t Allow', 'Allow'],
+-        press: 'Allow',
++        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
++        press: t('mac_ask.allow'),
+       };
+     case 'location':
+       return {
+         style: 'alert',
+         icon: 'location',
+-        title: '“Meridian” would like to use your current location.',
++        title: t('mac_ask.location_title'),
+         text: why,
+-        buttons: ['Don’t Allow', 'Allow'],
+-        press: 'Allow',
++        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
++        press: t('mac_ask.allow'),
+       };
+     case 'notifications':
+       return {
+         style: 'banner',
+         icon: 'bell',
+-        title: '“Meridian” Notifications',
+-        text: 'Notifications may include alerts, sounds and icon badges.',
+-        buttons: ['Don’t Allow', 'Allow'],
+-        press: 'Allow',
++        title: t('mac_ask.notifications_title'),
++        text: t('mac_ask.notifications_text'),
++        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
++        press: t('mac_ask.allow'),
+       };
+     case 'screen':
+       return {
+         style: 'alert',
+         icon: 'screen',
+-        title: '“Meridian” will not be able to record the contents of your ' +
+-            'screen until it is quit.',
++        title: t('mac_ask.screen_title'),
+         text: '',
+-        buttons: ['Later', 'Quit & Reopen'],
+-        press: 'Quit & Reopen',
++        buttons: [t('mac_ask.screen_later'), t('mac_ask.screen_quit')],
++        press: t('mac_ask.screen_quit'),
+       };
+     // Meridian's own key (0.x to 1.x, sidebar_handler.cc): Always Allow,
+     // or macOS asks at every start.
+@@ -84,22 +83,28 @@ export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
+       return {
+         style: 'keychain',
+         icon: 'key',
+-        title: 'Meridian wants to use your confidential information stored ' +
+-            'in “Meridian Safe Storage” in your keychain.',
+-        text: 'To allow this, enter the “login” keychain password.',
+-        buttons: ['Always Allow', 'Deny', 'Allow'],
+-        press: 'Always Allow',
++        title: t('mac_ask.safe_title'),
++        text: t('mac_ask.keychain_text'),
++        buttons: [
++          t('mac_ask.always_allow'),
++          t('mac_ask.deny'),
++          t('mac_ask.allow'),
++        ],
++        press: t('mac_ask.always_allow'),
+       };
+     case 'keychain':
+     default:
+       return {
+         style: 'keychain',
+         icon: 'key',
+-        title: `Meridian wants to use your confidential information stored ` +
+-            `in “${app} Safe Storage” in your keychain.`,
+-        text: 'To allow this, enter the “login” keychain password.',
+-        buttons: ['Always Allow', 'Deny', 'Allow'],
+-        press: 'Allow',
++        title: t('mac_ask.keychain_title', {app}),
++        text: t('mac_ask.keychain_text'),
++        buttons: [
++          t('mac_ask.always_allow'),
++          t('mac_ask.deny'),
++          t('mac_ask.allow'),
++        ],
++        press: t('mac_ask.allow'),
+       };
+   }
+ }
+diff --git a/chrome/browser/resources/webui_browser/meridian/report.html.ts b/chrome/browser/resources/webui_browser/meridian/report.html.ts
+index d883fe3747..24406c4037 100644
+--- a/chrome/browser/resources/webui_browser/meridian/report.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/report.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {icon} from './icons.js';
++import {t} from './i18n.js';
+ import type {MeridianReportElement} from './report.js';
+ 
+ export function getHtml(this: MeridianReportElement) {
+@@ -15,52 +16,45 @@ ${this.open ? html`
+     <div class="sheet" role="dialog" aria-modal="true"
+         aria-labelledby="reportTitle" @click="${this.onSheetClick_}">
+       <div class="head">
+-        <h3 id="reportTitle">Send a report</h3>
+-        <button id="close" class="x" title="Close"
++        <h3 id="reportTitle">${t('report.title')}</h3>
++        <button id="close" class="x" title="${t('report.close')}"
+             @click="${this.onCloseClick_}">${icon('x', 14)}</button>
+       </div>
+-      <p class="sub">Something went wrong? This helps the developer see why.
+-        Below is everything the report contains. Read it, change anything,
+-        then copy it, save it, or open an issue on GitHub.</p>
++      <p class="sub">${t('report.sub')}</p>
+ 
+-      <label class="label" for="happened">What happened?</label>
++      <label class="label" for="happened">${t('report.what_happened')}</label>
+       <textarea id="happened" rows="3"
+-          placeholder="For example: I asked about a page and OpenCode showed an error."
++          placeholder="${t('report.happened_placeholder')}"
+           .value="${this.happened_}"
+           @input="${this.onHappenedInput_}"></textarea>
+ 
+-      <label class="label" for="details">What else is in the report</label>
++      <label class="label" for="details">${t('report.details_label')}</label>
+       ${this.loading_ ? html`
+         <div id="loading" class="loading" role="status">
+-          <i></i><i></i><i></i><span>Gathering versions and recent
+-            errors…</span></div>` : html`
++          <i></i><i></i><i></i><span>${t('report.loading')}</span></div>` : html`
+         <textarea id="details" class="details" rows="12" spellcheck="false"
+             .value="${this.details_}"
+             @input="${this.onDetailsInput_}"></textarea>`}
+ 
+       <div id="privacy" class="privacy">
+-        <p><b>Included:</b> your words, the Meridian and system versions,
+-          your Settings › AI choices, the names and versions of the AIs and
+-          coding agents Meridian found, and Meridian’s recent errors.</p>
+-        <p><b>Never included:</b> your tabs or their addresses, page
+-          contents, history, cookies, passwords, API keys or tokens, file
+-          contents, or your name and email. Your home folder shows as ~.</p>
+-        <p>Nothing is sent by itself.</p>
++        <p><b>${t('report.included')}</b> ${t('report.included_list')}</p>
++        <p><b>${t('report.never_included')}</b> ${t('report.never_included_list')}</p>
++        <p>${t('report.nothing_sent')}</p>
+       </div>
+ 
+       <div class="actions">
+         <button id="issue" class="btn ghost"
+             ?disabled="${this.loading_ || this.busy_}"
+             @click="${this.onIssueClick_}">
+-          ${icon('external', 14)} Open an issue on GitHub</button>
++          ${icon('external', 14)} ${t('report.issue')}</button>
+         <div class="grow"></div>
+         <button id="save" class="btn"
+             ?disabled="${this.loading_ || this.busy_}"
+-            @click="${this.onSaveClick_}">Save as file…</button>
++            @click="${this.onSaveClick_}">${t('report.save')}</button>
+         <button id="copy" class="btn primary"
+             ?disabled="${this.loading_ || this.busy_}"
+             @click="${this.onCopyClick_}">
+-          ${icon('copy', 14)} Copy report</button>
++          ${icon('copy', 14)} ${t('report.copy')}</button>
+       </div>
+       ${this.done_ ? html`
+         <p id="done" class="done" role="status">${icon('check', 14)}
+diff --git a/chrome/browser/resources/webui_browser/meridian/report.ts b/chrome/browser/resources/webui_browser/meridian/report.ts
+index d85199e501..2972a43b08 100644
+--- a/chrome/browser/resources/webui_browser/meridian/report.ts
++++ b/chrome/browser/resources/webui_browser/meridian/report.ts
+@@ -16,6 +16,7 @@ import type {SidebarHandlerInterface} from '../sidebar.mojom-webui.js';
+ 
+ import {getCss} from './report.css.js';
+ import {getHtml} from './report.html.js';
++import {t} from './i18n.js';
+ 
+ // Where the sheet was opened from, and the error shown there (if any).
+ export interface ReportFrom {
+@@ -173,7 +174,7 @@ export class MeridianReportElement extends CrLitElement {
+     const {copied} = await this.handler_.copyReport(await this.final_());
+     this.lastReport = copied;
+     this.busy_ = false;
+-    this.done_ = 'Copied. Paste it into a chat or an email to the developer.';
++    this.done_ = t('report.copied');
+   }
+ 
+   protected async onSaveClick_() {
+@@ -186,7 +187,7 @@ export class MeridianReportElement extends CrLitElement {
+     this.busy_ = false;
+     if (saved) {
+       this.lastReport = report;
+-      this.done_ = 'Saved. Send the file to the developer in any chat.';
++      this.done_ = t('report.saved');
+     }
+   }
+ 
+@@ -200,8 +201,7 @@ export class MeridianReportElement extends CrLitElement {
+     const {version, system} = this.version_();
+     this.lastIssueUrl = issueUrl(this.happened_, version, system);
+     this.busy_ = false;
+-    this.done_ = 'The full report is on your clipboard: paste it into the ' +
+-        'issue, below the short note.';
++    this.done_ = t('report.on_clipboard');
+     this.fire('meridian-open-url', this.lastIssueUrl);
+   }
+ 
+diff --git a/chrome/browser/resources/webui_browser/meridian/showcase.html.ts b/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
+index 453c29c244..e5b609fa10 100644
+--- a/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {icon} from './icons.js';
++import {t} from './i18n.js';
+ import {claudeApp, keyText} from './keys.js';
+ import {SHOWCASE} from './showcase.js';
+ import type {MeridianShowcaseElement} from './showcase.js';
+@@ -16,14 +17,14 @@ ${this.claude === 'missing' ? html`
+     <button class="card" data-action="get-claude" id="getClaude"
+         @click="${this.onOtherClick_}">
+       <span class="ic">${icon('external', 17)}</span>
+-      <b>Get ${claudeApp}</b>
+-      <em>Free to download. Meridian sets it up for you.</em>
++      <b>${t('showcase.get_claude', {app: claudeApp})}</b>
++      <em>${t('showcase.get_claude_sub')}</em>
+     </button>
+     <button class="card" data-action="ask" id="askInstead"
+         @click="${this.onOtherClick_}">
+       <span class="ic">${icon('sparkles', 17)}</span>
+-      <b>Ask about this page</b>
+-      <em>Meridian’s own helper, right here (${keyText('⌘J')}).</em>
++      <b>${t('showcase.ask_instead')}</b>
++      <em>${t('showcase.ask_instead_sub')} (${keyText('⌘J')}).</em>
+     </button>
+   </div>` : html`
+   <div class="cards">
+@@ -31,13 +32,13 @@ ${this.claude === 'missing' ? html`
+       <div class="card ${c.id}" data-id="${c.id}" role="button" tabindex="0"
+           @click="${this.onCardClick_}" @keydown="${this.onCardKeydown_}">
+         <span class="ic">${icon(c.icon, 17)}</span>
+-        <b>${c.title}</b>
++        <b>${t(c.titleKey)}</b>
+         ${c.id === 'moodboard' ? html`
+           <input class="topic" .value="${this.topic_}"
+-              aria-label="What to look for" spellcheck="false"
++              aria-label="${t('showcase.topic_label')}" spellcheck="false"
+               @click="${this.onTopicClick_}" @keydown="${this.onTopicKeydown_}"
+               @input="${this.onTopicInput_}">` : html`
+-          <em>${c.text}</em>`}
++          <em>${t(c.textKey)}</em>`}
+       </div>`)}
+   </div>`}
+ <!--_html_template_end_-->`;
+diff --git a/chrome/browser/resources/webui_browser/meridian/showcase.ts b/chrome/browser/resources/webui_browser/meridian/showcase.ts
+index 464fb4b81a..abd9717e98 100644
+--- a/chrome/browser/resources/webui_browser/meridian/showcase.ts
++++ b/chrome/browser/resources/webui_browser/meridian/showcase.ts
+@@ -21,23 +21,23 @@ export type ShowcaseId = 'restyle'|'moodboard'|'critique'|'tidy'|'guide';
+ 
+ export interface ShowcaseCard {
+   id: ShowcaseId;
+-  title: string;
+-  text: string;
++  // i18n keys of the card's title and text (strings/en.ts).
++  titleKey: string;
++  textKey: string;
+   icon: IconName;
+ }
+ 
+ export const SHOWCASE: ShowcaseCard[] = [
+-  {id: 'restyle', title: 'Give this site a new look',
+-   text: 'Claude restyles the page live. One word puts it back.',
+-   icon: 'palette'},
+-  {id: 'moodboard', title: 'Find design trends on Pinterest',
+-   text: 'Six references, pinned in a new Moodboard folder.', icon: 'grid'},
+-  {id: 'critique', title: 'Critique this page like a senior designer',
+-   text: 'Five concrete suggestions, nothing changed.', icon: 'eye'},
+-  {id: 'tidy', title: 'Tidy my tabs',
+-   text: 'A plan first. Nothing moves until you say yes.', icon: 'wand'},
+-  {id: 'guide', title: 'What else can Meridian do?',
+-   text: 'A quick tour, and three things to try now.', icon: 'sparkles'},
++  {id: 'restyle', titleKey: 'showcase.restyle_title',
++   textKey: 'showcase.restyle_text', icon: 'palette'},
++  {id: 'moodboard', titleKey: 'showcase.moodboard_title',
++   textKey: 'showcase.moodboard_text', icon: 'grid'},
++  {id: 'critique', titleKey: 'showcase.critique_title',
++   textKey: 'showcase.critique_text', icon: 'eye'},
++  {id: 'tidy', titleKey: 'showcase.tidy_title',
++   textKey: 'showcase.tidy_text', icon: 'wand'},
++  {id: 'guide', titleKey: 'showcase.guide_title',
++   textKey: 'showcase.guide_text', icon: 'sparkles'},
+ ];
+ 
+ export const DEFAULT_TOPIC = 'UI design trends 2026';
+diff --git a/chrome/browser/resources/webui_browser/meridian/system_ask.ts b/chrome/browser/resources/webui_browser/meridian/system_ask.ts
+index 2233efe0d8..ad7cfc9b34 100644
+--- a/chrome/browser/resources/webui_browser/meridian/system_ask.ts
++++ b/chrome/browser/resources/webui_browser/meridian/system_ask.ts
+@@ -18,6 +18,7 @@ import './mac_ask.js';
+ 
+ import {getCss} from './system_ask.css.js';
+ import {getHtml} from './system_ask.html.js';
++import {t} from './i18n.js';
+ 
+ export interface SystemAskText {
+   title: string;
+@@ -33,86 +34,75 @@ export interface SystemAskText {
+   ok: string;
+ }
+ 
+-const PRIVACY = 'System Settings › Privacy & Security';
++const PRIVACY = () => t('system_ask.privacy');
+ 
+ export function systemAskText(kind: string): SystemAskText {
+   const device = (what: string, pane: string): SystemAskText => ({
+-    title: `Your Mac will ask about the ${what}`,
++    title: t('system_ask.ask_about', {what}),
+     lines: [
+-      `This site can use your ${what} now. The first time, macOS also asks ` +
+-          `whether Meridian may use it.`,
+-      'Press Allow (on older Macs it says OK):',
++      t('system_ask.site_can_use', {what}),
++      t('system_ask.press_allow'),
+     ],
+     steps: [],
+-    wrong: `Pressed Don’t Allow? Turn on Meridian in ${PRIVACY} › ${pane}.`,
+-    settings: `Open ${pane} settings`,
+-    ok: 'Continue',
++    wrong: t('system_ask.wrong_device', {privacy: PRIVACY(), pane}),
++    settings: t('system_ask.open_settings', {pane}),
++    ok: t('system_ask.continue'),
+   });
+   switch (kind) {
+     case 'camera':
+-      return device('camera', 'Camera');
++      return device(t('system_ask.what_camera'), t('system_ask.pane_camera'));
+     case 'microphone':
+-      return device('microphone', 'Microphone');
++      return device(
++          t('system_ask.what_microphone'), t('system_ask.pane_microphone'));
+     case 'location':
+       return {
+-        ...device('location', 'Location Services'),
++        ...device(
++            t('system_ask.what_location'), t('system_ask.pane_location')),
+         lines: [
+-          'This site can see where you are now. The first time, macOS also ' +
+-              'asks whether Meridian may use your location.',
+-          'Press Allow (on older Macs it says OK):',
++          t('system_ask.lines_location'),
++          t('system_ask.press_allow'),
+         ],
+       };
+     case 'notifications':
+       return {
+-        title: 'Your Mac will ask about notifications',
++        title: t('system_ask.title_notifications'),
+         lines: [
+-          'This site can send you notifications now. When the first one ' +
+-              'comes, macOS asks whether Meridian may show them.',
+-          'Press Allow:',
++          t('system_ask.lines_notifications'),
++          t('system_ask.press_allow_short'),
+         ],
+         steps: [],
+-        wrong: 'Pressed Don’t Allow? Turn on Allow notifications for ' +
+-            'Meridian in System Settings › Notifications.',
+-        settings: 'Open Notifications settings',
+-        ok: 'Got it',
++        wrong: t('system_ask.wrong_notifications'),
++        settings: t('system_ask.settings_notifications'),
++        ok: t('system_ask.got_it'),
+       };
+     case 'safe-storage':
+       // Shown after macOS asked (it asks before any window opens).
+       return {
+-        title: 'If your Mac asks about “Meridian Safe Storage”',
++        title: t('system_ask.title_safe'),
+         lines: [
+-          'Meridian is now signed with Apple’s Developer ID, so macOS asks ' +
+-              'once more for the key that keeps your saved logins and ' +
+-              'cookies encrypted. Chrome and Arc keep theirs the same way.',
+-          'Press Always Allow, and it stops asking:',
++          t('system_ask.lines_safe'),
++          t('system_ask.press_always'),
+         ],
+         steps: [],
+-        wrong: 'Pressed Allow? Then macOS asks at every start: press Always ' +
+-            'Allow next time.',
++        wrong: t('system_ask.wrong_safe'),
+         settings: '',
+-        ok: 'Got it',
++        ok: t('system_ask.got_it'),
+       };
+     case 'screen':
+     default:
+       return {
+-        title: 'Sharing your screen takes one switch on your Mac',
++        title: t('system_ask.title_screen'),
+         lines: [
+-          'Sharing a tab works right away. To share your whole screen or ' +
+-              'another app’s window, macOS has to let Meridian record the ' +
+-              'screen.',
++          t('system_ask.lines_screen'),
+         ],
+         steps: [
+-          'In the sharing window, pick Entire Screen or Window, then Open ' +
+-              'System Settings.',
+-          'Turn on Meridian in Screen & System Audio Recording.',
+-          'macOS offers to quit and reopen Meridian: press Quit & Reopen. ' +
+-              'Your tabs come back.',
++          t('system_ask.step_screen_1'),
++          t('system_ask.step_screen_2'),
++          t('system_ask.step_screen_3'),
+         ],
+-        wrong: 'Pressed Later? The switch works the next time Meridian ' +
+-            'opens. Or turn it on in ' + PRIVACY + ' › Screen & System Audio ' +
+-            'Recording.',
+-        settings: 'Open Screen Recording settings',
+-        ok: 'Continue',
++        wrong: t('system_ask.wrong_screen', {privacy: PRIVACY()}),
++        settings: t('system_ask.settings_screen'),
++        ok: t('system_ask.continue'),
+       };
+   }
+ }
+diff --git a/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts b/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts
+index 63cf5940c1..5222ab5e67 100644
+--- a/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts
+@@ -5,13 +5,14 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {icon} from './icons.js';
++import {t} from './i18n.js';
+ import type {MeridianThemeEditorElement} from './theme_editor.js';
+ 
+ export function getHtml(this: MeridianThemeEditorElement) {
+   return html`<!--_html_template_start_-->
+ ${this.space_ ? html`
+   <div id="overlay" @mousedown="${this.onOverlayMousedown_}">
+-    <div id="card" role="dialog" aria-label="Edit space theme"
++    <div id="card" role="dialog" aria-label="${t('theme.editor_label')}"
+         @keydown="${this.onCardKeydown_}">
+       <div id="preview"
+           style="--a:${this.space_.color};--b:${this.space_.color2}">
+@@ -27,7 +28,7 @@ ${this.space_ ? html`
+       <div class="body">
+         <input id="name" class="name" .value="${this.space_.name}"
+             spellcheck="false" maxlength="40" @input="${this.onNameInput_}">
+-        <div class="label">Colour</div>
++        <div class="label">${t('theme.colour')}</div>
+         <div class="swatches">
+           ${this.swatches_.map(s => html`
+             <button class="sw ${s.on ? 'on' : ''}" data-index="${s.index}"
+@@ -37,21 +38,22 @@ ${this.space_ ? html`
+         <div class="custom">
+           <label class="pick"><input type="color" id="color"
+               .value="${this.space_.color}" @input="${this.onColorInput_}">
+-            <span>Colour</span></label>
++            <span>${t('theme.colour')}</span></label>
+           <label class="check-line"><input type="checkbox" id="gradient"
+               .checked="${this.gradient_}" @change="${this.onGradientChange_}">
+-            Gradient</label>
++            ${t('theme.gradient')}</label>
+           <label class="pick ${this.gradient_ ? '' : 'off'}"><input type="color"
+               id="color2" .value="${this.space_.color2}"
+-              @input="${this.onColor2Input_}"><span>Second colour</span></label>
++              @input="${this.onColor2Input_}"><span>${
++              t('theme.second_colour')}</span></label>
+           <label class="check-line"><input type="checkbox" id="grain"
+               .checked="${this.space_.grain}" @change="${this.onGrainChange_}">
+-            Grain</label>
++            ${t('theme.grain')}</label>
+         </div>
+-        <div class="label">Icon</div>
++        <div class="label">${t('theme.icon')}</div>
+         <div class="emoji">
+           <button class="em none ${this.noIcon_ ? 'on' : ''}" data-emoji=""
+-              title="No icon" @click="${this.onEmojiClick_}">
++              title="${t('theme.no_icon')}" @click="${this.onEmojiClick_}">
+             ${icon('x', 14)}</button>
+           ${this.emoji_.map(e => html`
+             <button class="em ${e.on ? 'on' : ''}" data-emoji="${e.emoji}"
+@@ -59,9 +61,9 @@ ${this.space_ ? html`
+         </div>
+         <div class="actions">
+           <button id="cancel" class="btn" @click="${this.onCancelClick_}">
+-            Cancel</button>
++            ${t('theme.cancel')}</button>
+           <button id="done" class="btn accent" @click="${this.onDoneClick_}">
+-            Done</button>
++            ${t('theme.done')}</button>
+         </div>
+       </div>
+     </div>
+diff --git a/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts b/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts
+index 21cf1b2b8b..7b7f8718e7 100644
+--- a/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {icon} from './icons.js';
++import {t} from './i18n.js';
+ import type {MeridianTryClaudeElement} from './try_claude.js';
+ 
+ export function getHtml(this: MeridianTryClaudeElement) {
+@@ -13,14 +14,13 @@ ${this.mode === 'sheet' ? html`
+   <div class="scrim" @click="${this.onScrimClick_}"
+       @keydown="${this.onKeydown_}">
+     <div class="sheet" role="dialog" aria-modal="true"
+-        aria-label="Try with Claude" @click="${this.onSheetClick_}">
++        aria-label="${t('try_claude.title')}" @click="${this.onSheetClick_}">
+       <div class="head">
+-        <h3>Try with Claude</h3>
+-        <button id="close" class="x" title="Close"
++        <h3>${t('try_claude.title')}</h3>
++        <button id="close" class="x" title="${t('try_claude.close')}"
+             @click="${this.onCloseClick_}">${icon('x', 14)}</button>
+       </div>
+-      <p class="sub">Pick one. Meridian gets the page ready and opens
+-        Claude with your request typed in: press Enter, then Allow.</p>
++      <p class="sub">${t('try_claude.sub')}</p>
+       <meridian-showcase id="cards"></meridian-showcase>
+     </div>
+   </div>` : ''}
+@@ -28,21 +28,19 @@ ${this.mode === 'restart' ? html`
+   <div class="scrim" @keydown="${this.onKeydown_}">
+     <div class="card" role="dialog" aria-modal="true"
+         aria-labelledby="restartTitle">
+-      <h3 id="restartTitle">Claude needs a quick restart</h3>
+-      <p>Claude closes and opens again so it can use Meridian. If
+-        something there isn’t saved, Claude asks first.</p>
+-      <p>Your request will be waiting: press <b>Enter</b>. The first
+-        time, Claude asks to use Meridian. Click <b>Allow</b>.</p>
++      <h3 id="restartTitle">${t('try_claude.restart_title')}</h3>
++      <p>${t('try_claude.restart_p1')}</p>
++      <p>${t('try_claude.restart_p2_a')}<b>Enter</b>${
++          t('try_claude.restart_p2_b')}<b>${t('allow_mock.allow')}</b>.</p>
+       <meridian-allow-mock></meridian-allow-mock>
+-      <p class="small">Its words may differ a little. Meridian may ask
+-        too before Claude changes something here: Allow that as
+-        well.</p>
++      <p class="small">${t('try_claude.restart_small')}</p>
+       <div class="actions">
+         <button id="restartLater" class="btn ghost"
+-            @click="${this.onCloseClick_}">Not now</button>
++            @click="${this.onCloseClick_}">${t('try_claude.not_now')}</button>
+         <button id="restartGo" class="btn primary"
+             ?disabled="${this.busy_}" @click="${this.onRestartClick_}">
+-          ${this.busy_ ? 'Restarting…' : 'Restart Claude'}</button>
++          ${this.busy_ ? t('try_claude.restarting') :
++                        t('try_claude.restart')}</button>
+       </div>
+     </div>
+   </div>` : ''}
+@@ -50,10 +48,11 @@ ${this.mode === 'sent' ? html`
+   <div id="sent" class="toast ${this.ok_ ? '' : 'bad'}" role="status">
+     <span class="mark"></span>
+     <div class="words">
+-      <b>${this.ok_ ? 'Over to Claude' : 'Claude didn’t open'}</b>
++      <b>${this.ok_ ? t('try_claude.sent_ok') : t('try_claude.sent_bad')}</b>
+       <span id="sentText">${this.message_}</span>
+     </div>
+-    <button class="x" title="Close" @click="${this.onCloseClick_}">
++    <button class="x" title="${t('try_claude.close')}"
++        @click="${this.onCloseClick_}">
+       ${icon('x', 12)}</button>
+   </div>` : ''}
+ <!--_html_template_end_-->`;
+diff --git a/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts b/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts
+index a3821d4396..0ce32a5a42 100644
+--- a/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts
+@@ -5,6 +5,7 @@
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {icon} from './icons.js';
++import {t} from './i18n.js';
+ import {renderMarkdown} from './markdown.js';
+ import type {MeridianUpdateSheetElement} from './update_sheet.js';
+ 
+@@ -16,25 +17,27 @@ export function getHtml(this: MeridianUpdateSheetElement) {
+     <header>
+       <span class="badge">${icon('sparkles', 18)}</span>
+       <div>
+-        <div id="title">Meridian ${this.state_?.version} is ready</div>
+-        <div class="sub">You have ${this.state_?.current}. Meridian quits and
+-          opens again with your tabs.</div>
++        <div id="title">${
++            t('update.ready_title', {version: this.state_?.version || ''})}</div>
++        <div class="sub">${
++            t('update.ready_sub', {current: this.state_?.current || ''})}</div>
+       </div>
+     </header>
+     <div id="notes" class="notes">
+       ${!this.notes_() ? html`
+-        <p class="muted">Fixes and improvements.</p>` :
++        <p class="muted">${t('update.fixes')}</p>` :
+         html`${renderMarkdown(this.notes_())}`}
+     </div>
+     <footer>
+       <a id="changelog" href="#" @click="${this.onChangelogClick_}">
+-        Full changelog</a>
++        ${t('update.changelog')}</a>
+       <div class="grow"></div>
+       <button id="later" class="btn" @click="${this.onLaterClick_}">
+-        Later</button>
++        ${t('update.later')}</button>
+       <button id="restart" class="btn primary" ?disabled="${this.restarting_}"
+           @click="${this.onRestartClick_}">
+-        ${this.restarting_ ? 'Restarting…' : 'Restart now'}</button>
++        ${this.restarting_ ? t('update.restarting') :
++                            t('update.restart')}</button>
+     </footer>
+   </div>
+ </div>

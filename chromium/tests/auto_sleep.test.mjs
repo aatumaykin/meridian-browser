@@ -61,7 +61,10 @@ test('background tabs fall asleep on their own; the open, playing, typed-in and 
     await b.waitFor(`${row('open')}.tab.isActive`);
     await b.waitFor(`!!${row('Tone')}?.shadowRoot.querySelector('.audio')`, 15000);
 
-    // How the kept-awake pinned tab looks awake, in the background.
+    // How the kept-awake pinned tab looks awake, in the background. (Wait for
+    // its page to load first: a row still loading shows it, and would not by
+    // the time the sleeping look is compared against this one.)
+    await b.waitFor(`!${itemEl('mail')}.shadowRoot.querySelector('.row').classList.contains('loading')`, 20000);
     const mailAwake = await b.eval(rowLook(itemEl('mail')));
     // The quiet ones fall asleep by themselves, looking like any background tab (as in Arc).
     await b.waitFor(`${asleep('quiet1')} && ${asleep('quiet2')}`, 20000);

@@ -33,6 +33,8 @@ jobs:
         run: for f in chromium/tests/*.mjs; do node --check "$f"; done
       - name: Chromium watcher
         run: node --test chromium/tools/chromium_watch.test.mjs
+      - name: i18n lint
+        run: node --test chromium/tools/check_i18n.test.mjs
       - name: Patches
         run: |
           i=1

@@ -1,0 +1,14 @@
+# UI strings the i18n parts (I18N_DESIGN.md) have not reached yet. Every entry
+# leaves with the part that translates its screen; an entry that no longer
+# matches is an error, so the list only shrinks. Regenerate with
+# --update-baseline only to re-snapshot after a refresh moved files.
+#   <file>	<kind>	<text as the lint saw it>
+chrome/browser/resources/webui_browser/app.html.ts	title	$i18n{appMenuTooltip}
+chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} {…} Edit Move Delete
+chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} +URL +Folder {…} {…}
+chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	Edit Move Delete
+chrome/browser/resources/webui_browser/meridian/command_bar.html.ts	text	{…} {…} !bang ↵
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	github.com or notion.so/acme/*
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	https://api.example.com/v1
+chrome/browser/resources/webui_browser/meridian/try_claude.html.ts	text	{…} {…} {…} Enter {…} {…} . {…} {…} {…}
+chrome/browser/resources/webui_browser/tab_strip/tab_strip.html.ts	text	{…} $i18n{tooltipNewTab}
