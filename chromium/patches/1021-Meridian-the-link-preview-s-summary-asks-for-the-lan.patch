@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Wed, 2 Dec 2026 11:18:44 +0300
+Subject: [PATCH 485/485] Meridian: the link preview's summary asks for the
+ language the card's own words use
+
+SummarySystem sent the whole app locale into the prompt ("Answer in
+the user's browser language: en-US."), while every other word of the
+card follows the locale's language subtag - the one Chromium hands
+every WebUI (web_ui_util.cc SetLoadTimeDataDefaults, the page's <html
+lang>, and the i18n layer's dictionaries): "en", "ru". The link
+preview tests match that subtag (document.documentElement.lang), so
+they went red on "en-US". The prompt now asks for the same subtag the
+card's strings speak: "ru" on a Russian Mac, "en" on an English one.
+---
+ chrome/browser/meridian/ai/ai_service.cc | 17 +++++++++++------
+ 1 file changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/chrome/browser/meridian/ai/ai_service.cc b/chrome/browser/meridian/ai/ai_service.cc
+index 471e8efa4d..cf7b0460b5 100644
+--- a/chrome/browser/meridian/ai/ai_service.cc
++++ b/chrome/browser/meridian/ai/ai_service.cc
+@@ -14,6 +14,7 @@
+ #include "components/prefs/scoped_user_pref_update.h"
+ #include "base/base64.h"
+ #include "base/environment.h"
++#include "base/i18n/tag_converters.h"
+ #include "base/json/json_reader.h"
+ #include "base/json/json_writer.h"
+ #include "base/memory/ref_counted.h"
+@@ -556,15 +557,19 @@ constexpr char kSummarySystem[] =
+ 
+ // The card is the browser's own UI, so its summary is written in the
+ // browser's language, as the person's other prompts ask for it (ask.ts:
+-// "Answer in my browser language").
+-// REVIEW-ME: I assume GetApplicationLocale() is the language the person
+-// reads the card in — on macOS that is the system language (--lang is
+-// ignored there, chrome_resource_bundle_helper.cc); when the i18n layer
+-// lands, should the summary follow its own language pick instead?
++// "Answer in my browser language"). The language is the app locale's
++// language subtag ("ru" out of "ru-RU") - the very one the WebUI's own
++// strings and <html lang> pick (web_ui_util.cc SetLoadTimeDataDefaults),
++// so the card's every word and its summary name one language.
+ std::string SummarySystem() {
+   return std::string(kSummarySystem) +
+          "Answer in the user's browser language: " +
+-         g_browser_process->GetApplicationLocale() + ".";
++         std::string(base::i18n::GetLanguageTagFromString(
++                         g_browser_process->GetApplicationLocale())
++                         .transform(
++                             &base::i18n::LanguageTag::language_subtag)
++                         .value_or(std::string_view())) +
++         ".";
+ }
+ 
+ constexpr base::TimeDelta kPreviewCacheAge = base::Minutes(30);
