@@ -71,7 +71,10 @@ async function session(profile, bin, project, steps, dialogAnswer) {
     await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length >= 1`, 15000);
     await b.eval('app.$.tabstrip.runCommand(16, 0)');
     wb = await b.page('chrome://workbench');
-    await wb.waitFor(`typeof pickProject === 'function' && (!!S.project || !document.querySelector('#welcome').hidden)`, 15000);
+    // Wait for the boot's 'ready' answer too: its project init (the tab's ?project=…) lands right
+    // after the welcome shows, and an earlier pickProject() here would race it — the init's
+    // OpenProject reply then lands last and the picked project never sticks.
+    await wb.waitFor(`typeof pickProject === 'function' && S.initReceived && (!!S.project || !document.querySelector('#welcome').hidden)`, 15000);
     // (A restarted Workbench may reopen the last project: "Open folder…" picks this one.)
     // (It may still be reopening it while this picks: picked again until this one stays.)
     for (let i = 0; i < 5; i++) {

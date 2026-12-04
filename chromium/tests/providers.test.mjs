@@ -731,7 +731,7 @@ exec "$pi_release_bin" "$@"`;
     await b.waitFor(`app.$.settings.open && !!${ST}.querySelector('[data-id="ai"]')`);
     await b.click(`${ST}.querySelector('[data-id="ai"]')`);
     await b.waitFor(`!!${ST}.getElementById('aiRows')`);
-    await b.click(`${ST}.getElementById('otherAgents')`);
+    // No "other agents" disclosure anymore: 1.5.6 shows every agent's row at once.
     await b.waitFor(`${ST}.getElementById('ai-pi')?.textContent.includes('Ready')`, 15000);
     await b.eval(`${ST}.getElementById('ai-pi').click()`);
     await b.waitFor(`${ST}.getElementById('ai-pi').classList.contains('on')`);

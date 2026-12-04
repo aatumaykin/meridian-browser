@@ -153,7 +153,9 @@ test('Codex, OpenCode, Qwen Code, Gemini and Copilot sessions show in Context In
     const tab = (kind) => `(document.querySelector('.chat-row[data-term="' + S.terms.find((t) => t.kind === '${kind}')?.id + '"]') || document.querySelectorAll('#term-tab-list .ttab')[S.terms.findIndex((t) => t.kind === '${kind}')])`;
     for (const kind of ['codex', 'opencode', 'qwen', 'gemini', 'copilot']) await wb.waitFor(`!!${tab(kind)}?.querySelector('.ctx-badge')`, 20000);
     assert.equal(await wb.eval(`!!${tab('amp')}.querySelector('.ctx-badge')`), false);
-    await click(wb, `${tab('codex')}.querySelector('.ctx-badge')`);
+    // A click on Codex's gauge: on its row in the Chats list (since 1.5.6 the strip over the terminal
+    // shows only the session on screen), the same badge a tab carries.
+    await click(wb, `document.querySelector('#chats-view .chat-row[data-term="' + S.terms.find((t) => t.kind === 'codex').id + '"] .tab-usage')`);
     await wb.waitFor(`S.activeTerm?.kind === 'codex'`);
     await panelFor(wb, 'gpt-5.5-codex', 'Tokens over time');
   } finally { await done(); }

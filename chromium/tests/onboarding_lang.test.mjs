@@ -5,10 +5,11 @@
 // and the rest came too.» stood twice on the last page after moving in a second time (Back, then
 // Bring everything again).
 //
-// macOS takes the browser's language from the system and ignores --lang, so the page's language is
-// set as a Russian Meridian's is (as crash_reports.test.mjs does), and --meridian-test-locale=ru
-// gives the setup's own words (setup_profile.cc) the same language. The AI is a stand-in Claude
-// Code; Safari is a fixture; nothing real is read or asked.
+// macOS takes the browser's language from the system and ignores --lang, so the launch pins
+// -AppleLanguages (ru) as a Russian Mac's would (as i18n.test.mjs does), and
+// --meridian-test-locale=ru gives the setup's own words (setup_profile.cc) the same
+// language. The AI is a stand-in Claude Code; Safari is a fixture; nothing real is read or
+// asked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,7 +27,7 @@ const SHOTS = process.env.MERIDIAN_SHOTS_DIR || '';
 
 // Names people read as they are, in any language: brands, products and Claude's own button.
 const BRANDS = new Set(['Meridian', 'Safari', 'Claude', 'Code', 'Desktop', 'Mac', 'macOS', 'Enter', 'Allow',
-  'Pinterest', 'Moodboard', 'Slack', 'Notion', 'Gmail', 'YouTube', 'Google', 'Maps', 'Telegram', 'WhatsApp', 'Ask']);
+  'Pinterest', 'Moodboard', 'Slack', 'Notion', 'Gmail', 'Mail', 'YouTube', 'Google', 'Maps', 'Telegram', 'WhatsApp', 'Ask']);
 
 // The English words on the page that aren't names: what the person sees (innerText), with the
 // pages drawn inside it (the cards to try), never the greeting that cycles through languages or
@@ -88,7 +89,7 @@ let text = ''; process.stdin.on('data', (d) => { text += d; }); process.stdin.on
 });`);
   const config = path.join(dir, 'Claude', 'claude_desktop_config.json');
   fs.writeFileSync(config, '{}');
-  const b = await launch([`http://${host}/habr`], { args: ['--meridian-onboarding', `--meridian-arc-dir=${empty}`, `--meridian-chrome-dir=${empty}`,
+  const b = await launch([`http://${host}/habr`], { args: ['-AppleLanguages', '(ru)', '--meridian-onboarding', `--meridian-arc-dir=${empty}`, `--meridian-chrome-dir=${empty}`,
     `--meridian-safari-dir=${safari}`, `--meridian-agents-path=${bin}`, `--meridian-claude-desktop-config=${config}`,
     '--meridian-test-ai-consent', '--meridian-test-locale=ru'] });
   const seen = {};
@@ -99,8 +100,6 @@ let text = ''; process.stdin.on('data', (d) => { text += d; }); process.stdin.on
   };
   try {
     await b.waitFor(`${step} === 'hello'`, 15000);
-    // A Russian Meridian's page.
-    await b.eval(`(() => { document.documentElement.lang = 'ru'; app.$.onboarding.requestUpdate(); return true; })()`);
     await b.waitFor(`${OB}.getElementById('skip').textContent.trim() === 'Пропустить'`);
     await look('hello');
     await b.click(`${OB}.getElementById('next')`);
@@ -117,7 +116,7 @@ let text = ''; process.stdin.on('data', (d) => { text += d; }); process.stdin.on
     await b.waitFor(`${step} === 'arc'`);
     await b.click(`${OB}.getElementById('next')`);
     await b.waitFor(`${step} === 'ai'`, 20000);
-    assert.match(await b.eval(`${OB}.querySelector('h2').textContent`), /На компьютере есть Claude/);
+    assert.match(await b.eval(`${OB}.querySelector('h2').textContent`), /Мы нашли Claude на этом компьютере/);
     await look('ai');
 
     // One Yes: the stand-in Claude Code suggests the setup in Russian, with names too long.
@@ -160,7 +159,7 @@ let text = ''; process.stdin.on('data', (d) => { text += d; }); process.stdin.on
     // The last page: what came, once.
     const notes = await b.eval(`[...${OB}.querySelectorAll('.step-done .whisper')].map((e) => e.textContent.trim())`);
     const all = notes.join(' ');
-    assert.equal(all.split('История и остальное тоже переехали.').length - 1, 1, all);
+    assert.equal(all.split('История и остальное тоже перенеслись.').length - 1, 1, all);
     assert.doesNotMatch(all, /history and the rest/);
 
     // Not a word of English on any page but names.

@@ -342,10 +342,16 @@ export async function launch(urls = [], { profile: keep, args = [], firstRun = f
       let id;
       try { id = await evalUi(cdp, junk); } catch {}
       if (id !== undefined) {
+        // The pin's tab URL, while the tab is still live (for ⇧⌘T's list below).
+        const junkUrl = (await evalUi(cdp, `[...${SB}.querySelectorAll('meridian-tab-row')].find((r) => r.tab.url.startsWith('http://('))?.tab.url`).catch(() => undefined)) || 'http://(en-us)/';
         // The pin's tab alone would take the window with it when closed — an
         // empty session, a fresh profile — so the tab a person's window would
-        // have had is made first.
-        const alone = await evalUi(cdp, `[...${SB}.querySelectorAll('meridian-tab-row')].length === 1`).catch(() => false);
+        // have had is made first. Counted in the model, not in the rendered
+        // rows: a restored tab that is a pin's, or sits in another space, has
+        // no row, and the pin's tab (made after the restore, when the model
+        // already holds the session) would look alone and grow a new tab the
+        // session never had (spaces.test.mjs, after a restart).
+        const alone = await evalUi(cdp, `(() => { const s = app.$.tabstrip.state_; return !s || s.tabs.length === undefined ? false : s.tabs.length === 1; })()`).catch(() => false);
         if (alone) {
           await evalUi(cdp, `app.$.tabstrip.tabStripService_.createTabAt(null, 'chrome://newtab/').then(() => true)`).catch(() => {});
           for (let j = 0; j < 50; j++) {
@@ -362,6 +368,12 @@ export async function launch(urls = [], { profile: keep, args = [], firstRun = f
           if (gone) break;
           await sleep(100);
         }
+        // Out of ⇧⌘T's recently-closed list too (TestForgetClosedUrl,
+        // sidebar_handler.cc): a test's close-then-⇧⌘T must reopen the tab the
+        // test closed, and this tab — closed after it, at every launch — was
+        // the one ⇧⌘T took instead. Needs --meridian-test-keys, which every
+        // ⇧⌘T test passes; elsewhere the call does nothing.
+        await evalUi(cdp, `app.$.tabstrip.handler_.testForgetClosedUrl(${JSON.stringify(junkUrl)})`).catch(() => {});
         // Closing a tab archives it (the app's rule), and the pin's tab has no
         // place in a test's archive either: forget it in the background once it
         // lands there — the launch itself stays out of the way of tests with

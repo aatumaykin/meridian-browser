@@ -1147,6 +1147,9 @@ test('the pad’s orbit as Arc’s (circle, arc between the knobs, the second kn
   try {
     const page = await b.page(s.url);
     await page.waitFor(`document.readyState === 'complete'`);
+    // The tiles' greys follow the window's theme: pinned light, else a dark Mac (auto appearance at
+    // night) takes Arc's dark step and the hover check below sees another colour.
+    await b.cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
     await openEditor(b);
     // No colour yet: no orbit.
     assert.equal(await b.eval(`!!${BE}.getElementById('orbit')`), false);

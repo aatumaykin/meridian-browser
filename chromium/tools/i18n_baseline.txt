@@ -8,6 +8,9 @@ chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} +URL +Folder {…} {…}
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	Edit Move Delete
 chrome/browser/resources/webui_browser/meridian/command_bar.html.ts	text	{…} {…} !bang ↵
+chrome/browser/resources/webui_browser/meridian/library.html.ts	text	https://{…}/
+chrome/browser/resources/webui_browser/meridian/passwords.html.ts	text	{…} {…} {…} {…} {…} {…} {…} {…} {…} {…} passwords.google.com/options {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…}
+chrome/browser/resources/webui_browser/meridian/passwords.html.ts	text	Saved in Meridian {…}
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	github.com or notion.so/acme/*
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	https://api.example.com/v1
 chrome/browser/resources/webui_browser/meridian/try_claude.html.ts	text	{…} {…} {…} Enter {…} {…} . {…} {…} {…}

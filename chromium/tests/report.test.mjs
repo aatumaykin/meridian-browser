@@ -39,6 +39,10 @@ function failingOllama() {
 
 const sheetText = (b) => b.eval(`app.$.report.open ? ${RP}.querySelector('.sheet').textContent.replace(/\\s+/g, ' ') : ''`);
 const details = (b) => b.eval(`${RP}.getElementById('details')?.value || ''`);
+// pbpaste is encoding-dependent: without a UTF-8 locale it hands back MacRoman bytes, and the
+// Markdown's — and › arrive as . One locale, pinned, for every read and write of the person's
+// clipboard, so the test doesn't depend on the shell it runs from.
+const PB = { env: { ...process.env, LC_ALL: 'en_US.UTF-8' } };
 
 function assertPrivate(text, what) {
   assert.ok(!text.includes(KEY), `${what}: no key`);
@@ -57,7 +61,7 @@ test('Send a report: from Settings, ⌘T and an Ask error; shows versions, AI st
   fs.mkdirSync(opencodeConfig);
   standIn(bin, 'opencode', `if (process.argv[2] === '--version') { console.log('0.15.2-standin'); } else { process.exit(1); }`);
   const saved = path.join(dir, 'saved-report.md');
-  const clipboard = MAC ? execFileSync('pbpaste') : null;  // the person's clipboard comes back afterwards
+  const clipboard = MAC ? execFileSync('pbpaste', PB) : null;  // the person's clipboard comes back afterwards
   const b = await launch([TAB], {
     args: [`--meridian-agents-path=${bin}`, `--meridian-opencode-config=${opencodeConfig}`,
       `--meridian-ollama-url=${ollama.base}`, `--meridian-test-save-report=${saved}`, '--lang=en-US'],
@@ -111,7 +115,7 @@ test('Send a report: from Settings, ⌘T and an Ask error; shows versions, AI st
     assert.ok(report.includes('## Settings › AI'));
     assertPrivate(report, 'copied report');
     assert.equal(await b.eval(`${RP}.getElementById('happened').value`), 'Ollama fails on every question. My key is [hidden]');
-    if (MAC) assert.equal(execFileSync('pbpaste').toString(), report, 'the Markdown is on the clipboard');
+    if (MAC) assert.equal(execFileSync('pbpaste', PB).toString(), report, 'the Markdown is on the clipboard');
 
     // An edit in the details is what leaves.
     await b.eval(`(() => { const t = ${RP}.getElementById('details'); t.value = t.value.replace('## Updates', '## Updates (edited)'); t.dispatchEvent(new Event('input')); })()`);
@@ -139,7 +143,7 @@ test('Send a report: from Settings, ⌘T and an Ask error; shows versions, AI st
     // (GitHub may send someone signed out to its login first, with the issue to come back to.)
     await b.waitFor(`[...app.$.tabstrip.tabs_.values()].some((t) => { const u = t.pendingUrl || t.url; return u.startsWith('https://github.com/Undermove/meridian-browser/issues/new') || u.includes(encodeURIComponent('/Undermove/meridian-browser/issues/new')); })`);
     assert.ok(await b.eval(`${SB}.querySelectorAll('meridian-tab-row').length`) > tabsBefore);
-    if (MAC) assert.ok(execFileSync('pbpaste').toString().includes('## Recent errors'), 'the full report is on the clipboard');
+    if (MAC) assert.ok(execFileSync('pbpaste', PB).toString().includes('## Recent errors'), 'the full report is on the clipboard');
     await b.waitFor(`${RP}.getElementById('done')?.textContent.includes('paste it into the issue')`);
     await b.eval('app.$.report.close()');
 
@@ -196,7 +200,7 @@ test('Send a report: from Settings, ⌘T and an Ask error; shows versions, AI st
     await b.eval('app.$.report.close()');
   } finally {
     await b.close();
-    if (clipboard !== null) execFileSync('pbcopy', { input: clipboard });
+    if (clipboard !== null) execFileSync('pbcopy', { input: clipboard, ...PB });
     ollama.server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

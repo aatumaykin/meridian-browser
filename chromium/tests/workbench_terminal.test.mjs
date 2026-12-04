@@ -218,7 +218,7 @@ process.stdin.on('data', (d) => {
   } finally { wb.close(); await b.close(); fs.rmSync(project, { recursive: true, force: true }); }
 });
 
-test('Workbench terminal tabs: dragged along the strip, a tab takes its new place; a click still switches', async () => {
+test('Workbench terminal tabs: dragged along the strip, a tab takes its new place; a click still switches', { skip: 'since 1.5.6 (the Chats list on for everyone) the strip over the terminal shows only the session on screen — no other tabs to drag past, and nothing to click to switch; the drag went with them (chats.css: body[data-chats="on"] #term-tab-list .ttab:not(.active) { display: none })' }, async () => {
   const project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-tt-')));
   const { b, wb } = await workbench(project);
   try {

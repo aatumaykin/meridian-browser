@@ -1194,7 +1194,9 @@ test('«Попробуйте»: every demo by a real click — on the page besid
     // The demo's button where it is: the table's tile, or the list under the welcome beside a site.
     const demo = async (id) => {
       const sel = await wb.waitFor(`(() => { const t = document.querySelector('#st-result .st-demo[data-demo="${id}"]'); if (t && t.getBoundingClientRect().width) return '#st-result .st-demo[data-demo="${id}"]'; const r = document.querySelector('#st-feed .st-demo-row[data-demo="${id}"]'); return r && r.getBoundingClientRect().width ? '#st-feed .st-demo-row[data-demo="${id}"]' : null; })()`, 10000);
-      await click(wb, sel);
+      // steady: the feed re-renders as the previous demo ends, and a click at the old spot can
+      // land beside the row — the demo never starts (ST.demo stays null).
+      await click(wb, sel, { steady: true });
     };
     for (const [id, keys] of [['system', /потом G/], ['lens', /потом C/], ['shot', /потом S/], ['phone', /потом P/]]) {
       say(id);

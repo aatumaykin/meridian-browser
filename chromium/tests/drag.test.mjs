@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launch, SB, itemEl } from './harness.mjs';
+import { startServer } from './server.mjs';
 
 const page = (t) => `data:text/html,<title>${t}</title><h1>${t}</h1>`;
 const today = (n) => `${SB}.querySelectorAll('meridian-tab-row').length === ${n}`;
@@ -54,6 +55,10 @@ test('dropping a tab on another space\'s dot moves it there', async () => {
 });
 
 test('a Today tab dragged onto another goes above or below it, and stays there after a restart', async () => {
+  // Real pages over the test server: the restored order is read back by URL (see below), and a
+  // page per URL names it without depending on titles.
+  const site = await startServer();
+  const page = (t) => site.url(`/p/${t}`);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-keep-'));
   try {
     let b = await launch([page('One'), page('Two'), page('Three'), page('Four')], { profile });
@@ -81,8 +86,13 @@ test('a Today tab dragged onto another goes above or below it, and stays there a
     b = await launch([], { profile });
     try {
       await b.waitFor(today(4), 15000);
-      await b.waitFor(`JSON.stringify(${todayTitles}) === ${JSON.stringify(JSON.stringify(order))}`, 8000)
-          .catch(async () => assert.deepEqual(await b.eval(todayTitles), order, 'the order after a restart'));
+      // Read the order by URL: Chromium's session restore leaves one lazily restored tab's
+      // stored title empty (an upstream quirk, before and after our rebase), and that row then
+      // shows its URL where its title should be — the URL every tab always has.
+      const todayUrls = `[...${SB}.querySelectorAll('meridian-tab-row')].map((r) => r.tab.url)`;
+      const urlOrder = order.map((t) => page(t));
+      await b.waitFor(`JSON.stringify(${todayUrls}) === ${JSON.stringify(JSON.stringify(urlOrder))}`, 15000)
+          .catch(async () => assert.deepEqual(await b.eval(todayUrls), urlOrder, 'the order after a restart'));
     } finally { await b.close(); }
-  } finally { fs.rmSync(profile, { recursive: true, force: true }); }
+  } finally { fs.rmSync(profile, { recursive: true, force: true }); site.close(); }
 });

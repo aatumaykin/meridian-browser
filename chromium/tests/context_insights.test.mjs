@@ -14,8 +14,6 @@ import { READ_LINES, standIn } from './stand_in.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // A stand-in Claude Code: runs the status line from the --settings it was given, as Claude Code
-// does after each answer, with the person's home (and their own status line) in HOME.
-// The stand-in Claude Code: runs the status line Meridian set (as Claude Code does, through the
 // shell) with a status like Claude Code's, prints what it said, and waits for a line.
 const FAKE_CLAUDE = `const fs = require('fs'), path = require('path'), cp = require('child_process');
 const args = process.argv.slice(2);
