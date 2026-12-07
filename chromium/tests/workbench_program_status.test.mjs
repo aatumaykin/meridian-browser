@@ -33,9 +33,10 @@ test('a program reporting OSC 7501 in a shell tab gets the chat status dots (Cha
     await wb.waitFor(`${TEXT(0)}.trim().length > 0`, 15000);
     const type = (i, text) => wb.eval(`(() => { S.terms[${i}].xterm.input(${JSON.stringify(text)}); return true; })()`);
     // Ctrl+C, then the shell's prompt back before typing on (Windows' console drops what was typed ahead).
+    // (❯ too: starship's prompt, the machine these run on.)
     const interrupt = async (i) => {
       await type(i, '\x03');
-      await wb.waitFor(`/[>$%#]$/.test(${TEXT(i)}.trimEnd())`, 10000);
+      await wb.waitFor(`/[>$%#❯]$/.test(${TEXT(i)}.trimEnd())`, 10000);
     };
 
     // What a program prints, typed into the shell as a command (printf; a Node script on Windows).
