@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Wed, 2 Dec 2026 08:50:04 +0300
-Subject: [PATCH 483/485] Meridian: the panels' strings move into en/ru
+Subject: [PATCH 528/533] Meridian: the panels' strings move into en/ru
  dictionaries (i18n parts 1-3)
 
 Every literal in the browser's own panels was English whatever the
@@ -47,30 +47,30 @@ written baseline of the few technical ones left.
  .../webui_browser/meridian/member_card.ts     |   10 +-
  .../webui_browser/meridian/mission.html.ts    |   60 +-
  .../webui_browser/meridian/mission.ts         |   94 +-
- .../webui_browser/meridian/onboarding.html.ts |  178 +-
- .../webui_browser/meridian/onboarding.ts      |  145 +-
- .../webui_browser/meridian/settings.html.ts   |  637 ++++---
- .../webui_browser/meridian/settings.ts        |  362 ++--
- .../webui_browser/meridian/settings_index.ts  |  200 ++-
- .../webui_browser/meridian/sidebar.html.ts    |   63 +-
+ .../webui_browser/meridian/onboarding.html.ts |  283 +---
+ .../webui_browser/meridian/onboarding.ts      |  233 +--
+ .../webui_browser/meridian/settings.html.ts   |  603 ++++---
+ .../webui_browser/meridian/settings.ts        |  366 ++--
+ .../webui_browser/meridian/settings_index.ts  |  203 ++-
+ .../webui_browser/meridian/sidebar.html.ts    |   61 +-
  .../webui_browser/meridian/sidebar.ts         |   24 +-
  .../meridian/site_control.html.ts             |   48 +-
  .../webui_browser/meridian/site_control.ts    |   42 +-
- .../webui_browser/meridian/strings/en.ts      | 1422 ++++++++++++++++
- .../webui_browser/meridian/strings/ru.ts      | 1463 +++++++++++++++++
+ .../webui_browser/meridian/strings/en.ts      | 1441 ++++++++++++++++
+ .../webui_browser/meridian/strings/ru.ts      | 1486 +++++++++++++++++
  .../webui_browser/meridian/tab_row.html.ts    |    9 +-
  .../webui_browser/meridian/tab_row.ts         |    3 +-
  .../webui_browser/meridian/tidy.html.ts       |   37 +-
- 36 files changed, 4177 insertions(+), 1196 deletions(-)
+ 36 files changed, 4222 insertions(+), 1357 deletions(-)
  create mode 100644 chrome/browser/resources/webui_browser/meridian/i18n.ts
  create mode 100644 chrome/browser/resources/webui_browser/meridian/strings/en.ts
  create mode 100644 chrome/browser/resources/webui_browser/meridian/strings/ru.ts
 
 diff --git a/chrome/browser/resources/webui_browser/BUILD.gn b/chrome/browser/resources/webui_browser/BUILD.gn
-index 8c48d8a202..5f0b10008d 100644
+index 67e6261cec..04e81a1605 100644
 --- a/chrome/browser/resources/webui_browser/BUILD.gn
 +++ b/chrome/browser/resources/webui_browser/BUILD.gn
-@@ -98,6 +98,7 @@ build_webui("build") {
+@@ -103,6 +103,7 @@ build_webui("build") {
      "meridian/hero_fx.ts",
      "meridian/hero_picker.html.ts",
      "meridian/hero_picker.ts",
@@ -78,7 +78,7 @@ index 8c48d8a202..5f0b10008d 100644
      "meridian/onboarding.html.ts",
      "meridian/onboarding.ts",
      "meridian/settings.html.ts",
-@@ -105,6 +106,8 @@ build_webui("build") {
+@@ -110,6 +111,8 @@ build_webui("build") {
      "meridian/settings_index.ts",
      "meridian/site_searches.ts",
      "meridian/space_backup.ts",
@@ -153,7 +153,7 @@ index c9ad1563ac..ac62903ba6 100644
      </div>
    </div>` : ''}
 diff --git a/chrome/browser/resources/webui_browser/meridian/agent_asks.html.ts b/chrome/browser/resources/webui_browser/meridian/agent_asks.html.ts
-index b5be0a6a5b..f76d5e5669 100644
+index e3f04a93c2..25fa730cda 100644
 --- a/chrome/browser/resources/webui_browser/meridian/agent_asks.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/agent_asks.html.ts
 @@ -5,20 +5,21 @@
@@ -180,7 +180,7 @@ index b5be0a6a5b..f76d5e5669 100644
            @click="${this.onCloseClick_}">${icon('x', 12)}</button>
      </header>
      <div class="what">${c.what}</div>
-@@ -26,16 +27,16 @@ ${this.cards_().map(c => html`
+@@ -31,16 +32,16 @@ ${this.cards_().map(c => html`
      <div class="actions">
        ${c.ask.answerable ? html`
          <button class="allow primary" ?disabled="${this.busy_ === c.ask.id}"
@@ -855,7 +855,7 @@ index ad21e39e55..652f86f9be 100644
    </div>
  </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/command_bar.ts b/chrome/browser/resources/webui_browser/meridian/command_bar.ts
-index b6dc19e3b8..99597b75f4 100644
+index 9faca7a49b..0509d2715e 100644
 --- a/chrome/browser/resources/webui_browser/meridian/command_bar.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/command_bar.ts
 @@ -22,6 +22,7 @@ import {browserProxyFactory} from '../sidebar.mojom-webui.js';
@@ -961,8 +961,8 @@ index b6dc19e3b8..99597b75f4 100644
 -  {id: 'import-other', name: 'Import from Another Browser', hint: '',
 +  {id: 'import-other', name: t('command_bar.f_import_other'), hint: '',
     keys: '', icon: 'restore',
-    words: ['chrome', 'brave', 'edge', 'vivaldi', 'opera', 'firefox', 'safari',
-            'bookmarks', 'move in']},
+    words: ['chrome', 'brave', 'edge', 'vivaldi', 'opera', 'yandex', 'яндекс',
+            'firefox', 'safari', 'bookmarks', 'move in']},
 -  {id: 'report', name: 'Send a report…',
 -   hint: 'Tell the developer what went wrong', keys: '', icon: 'info',
 +  {id: 'report', name: t('command_bar.f_report'),
@@ -1003,8 +1003,8 @@ index b6dc19e3b8..99597b75f4 100644
 +   hint: t('command_bar.f_reader_hint'), keys: '', icon: 'book',
     words: ['reader mode', 'reading mode', 'reader view', 'article',
             'distill', 'read']},
- ];
-@@ -334,8 +337,9 @@ export class MeridianCommandBarElement extends CrLitElement {
+   {id: 'library', name: 'Library',
+@@ -339,8 +342,9 @@ export class MeridianCommandBarElement extends CrLitElement {
      }
      const chromium = this.keywords_.get(word);
      if (chromium !== undefined) {
@@ -1016,7 +1016,7 @@ index b6dc19e3b8..99597b75f4 100644
      }
      const site = siteSearchFor(word);
      if (!site) {
-@@ -344,8 +348,9 @@ export class MeridianCommandBarElement extends CrLitElement {
+@@ -349,8 +353,9 @@ export class MeridianCommandBarElement extends CrLitElement {
      // The person's own engine for the site, if Chromium has one.
      const host = [...this.keywords_.keys()].find(
          k => k === site.host || k === 'www.' + site.host);
@@ -1028,7 +1028,7 @@ index b6dc19e3b8..99597b75f4 100644
    }
  
    protected onSiteHintClick_() {
-@@ -411,7 +416,8 @@ export class MeridianCommandBarElement extends CrLitElement {
+@@ -416,7 +421,8 @@ export class MeridianCommandBarElement extends CrLitElement {
      // Settings takes the keys itself: handing them back to the page as the
      // bar closes would race it (and Escape would then go to the page).
      const opensSettings = id === 'settings' ||
@@ -1038,7 +1038,7 @@ index b6dc19e3b8..99597b75f4 100644
      this.hide(/*handBack=*/ !opensSettings);
      this.fire('command-bar-feature', id);
    }
-@@ -501,7 +507,7 @@ export class MeridianCommandBarElement extends CrLitElement {
+@@ -506,7 +512,7 @@ export class MeridianCommandBarElement extends CrLitElement {
      const found = inSettings ?
          SETTINGS_FEATURES
              .map(f => ({f, m: Math.min(3, featureMatch(f, inSettings[1]!) +
@@ -1047,7 +1047,7 @@ index b6dc19e3b8..99597b75f4 100644
                          setting: true}))
              .filter(x => x.m > 1)
              .sort((a, b) => b.m - a.m)
-@@ -594,7 +600,8 @@ export class MeridianCommandBarElement extends CrLitElement {
+@@ -599,7 +605,8 @@ export class MeridianCommandBarElement extends CrLitElement {
                      label: p.label,
                      provider: p.id,
                      withPage: false,
@@ -1519,7 +1519,7 @@ index fa06d00f12..26bad72a2a 100644
    }
  
 diff --git a/chrome/browser/resources/webui_browser/meridian/mission.html.ts b/chrome/browser/resources/webui_browser/meridian/mission.html.ts
-index a00964f101..cb71f8334e 100644
+index ea96e68c37..40ef07f7bc 100644
 --- a/chrome/browser/resources/webui_browser/meridian/mission.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/mission.html.ts
 @@ -5,6 +5,7 @@
@@ -1556,7 +1556,7 @@ index a00964f101..cb71f8334e 100644
          ${this.spaceChips_.map(c => html`
            <button class="space ${c.on ? 'on' : ''}" data-id="${c.id}"
                aria-pressed="${c.on}" @click="${this.onSpaceClick_}">
-@@ -90,27 +92,27 @@ export function getHtml(this: MeridianMissionElement) {
+@@ -126,27 +128,27 @@ ${r.ask.sessionRules}</div>` : ''}
                          <button class="btn sm primary ask-allow"
                              data-ask="${r.ask.id}" data-choice="allow"
                              ?disabled="${this.askBusy_ === r.ask.id}"
@@ -1591,7 +1591,7 @@ index a00964f101..cb71f8334e 100644
                      </div>
                    </div>` : ''}
                </div>
-@@ -123,25 +125,23 @@ export function getHtml(this: MeridianMissionElement) {
+@@ -159,25 +161,23 @@ ${r.ask.sessionRules}</div>` : ''}
          ${this.filteredOut_ ? html`
            <button id="otherSpaces" class="link-btn other-spaces"
                @click="${this.onShowAllClick_}">
@@ -1623,7 +1623,7 @@ index a00964f101..cb71f8334e 100644
              ${this.historyRows_.map(h => html`
                <div class="h-row" data-status="${h.status}">
                  <span class="h-dot"></span>
-@@ -163,17 +163,17 @@ export function getHtml(this: MeridianMissionElement) {
+@@ -199,17 +199,17 @@ ${r.ask.sessionRules}</div>` : ''}
                <span>${this.detail_.statusText}</span></span>
            </div>
            <dl class="facts">
@@ -1646,7 +1646,7 @@ index a00964f101..cb71f8334e 100644
              <div><dt>${this.detail_.callsLabel}</dt>
                <dd>${this.detail_.calls}</dd></div>
            </dl>
-@@ -184,14 +184,14 @@ export function getHtml(this: MeridianMissionElement) {
+@@ -220,14 +220,14 @@ ${r.ask.sessionRules}</div>` : ''}
                  ${this.detail_.revealLabel}</button>` : ''}
              ${this.detail_.canInsights ? html`
                <button id="insights" class="btn"
@@ -1665,7 +1665,7 @@ index a00964f101..cb71f8334e 100644
            <ol class="log">
              ${this.detail_.emptyLog ? html`
                <li class="muted">${this.detail_.emptyLog}</li>` : ''}
-@@ -200,7 +200,7 @@ export function getHtml(this: MeridianMissionElement) {
+@@ -236,7 +236,7 @@ ${r.ask.sessionRules}</div>` : ''}
                  <span title="${e.summary}">${e.summary}</span>
                  <time>${e.time}</time></li>`)}
            </ol>` : html`
@@ -1675,7 +1675,7 @@ index a00964f101..cb71f8334e 100644
        </aside>
      </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/mission.ts b/chrome/browser/resources/webui_browser/meridian/mission.ts
-index 3d37506b46..f0c7922da4 100644
+index 7f69beab5c..a1500f67f4 100644
 --- a/chrome/browser/resources/webui_browser/meridian/mission.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/mission.ts
 @@ -16,6 +16,7 @@ import {getCss} from './mission.css.js';
@@ -1686,7 +1686,7 @@ index 3d37506b46..f0c7922da4 100644
  import {isMac} from './keys.js';
  
  export interface MissionLog {
-@@ -197,25 +198,25 @@ const MARKS: {[source: string]: string} = {
+@@ -216,25 +217,25 @@ const MARKS: {[source: string]: string} = {
    gemini: 'G',
  };
  const WHERE: {[where: string]: string} = {
@@ -1727,7 +1727,7 @@ index 3d37506b46..f0c7922da4 100644
  };
  
  function prettyTool(name: string): string {
-@@ -232,14 +233,13 @@ function shownStatus(n: MissionNode): string {
+@@ -251,14 +252,13 @@ function shownStatus(n: MissionNode): string {
  
  function statusText(n: MissionNode): string {
    if (shownStatus(n) === 'background') {
@@ -1746,7 +1746,7 @@ index 3d37506b46..f0c7922da4 100644
  }
  
  function elapsed(n: MissionNode, now: number): string {
-@@ -262,32 +262,32 @@ function context(n: MissionNode): MissionContext|null {
+@@ -281,23 +281,24 @@ function context(n: MissionNode): MissionContext|null {
    const pct = Math.max(0, Math.round(u.context_pct));
    const k = (x: number) => x >= 1000 ? `${Math.round(x / 1000)}k` : String(x);
    const tokens = u.context_tokens && u.context_size ?
@@ -1779,7 +1779,8 @@ index 3d37506b46..f0c7922da4 100644
    };
  }
  
- const SPACE_KEY = 'meridian-mission-space';
+@@ -306,9 +307,8 @@ const SPACE_KEY = 'meridian-mission-space';
+ const OPEN_KEY = 'meridian-mission-open';
  
  function calls(n: MissionNode): string {
 -  return n.source === 'codex' ?
@@ -1790,7 +1791,7 @@ index 3d37506b46..f0c7922da4 100644
  }
  
  export class MeridianMissionElement extends CrLitElement {
-@@ -422,7 +422,7 @@ export class MeridianMissionElement extends CrLitElement {
+@@ -451,7 +451,7 @@ export class MeridianMissionElement extends CrLitElement {
      this.spaceChips_ = spaces.length < 2 ? [] : [
        {
          id: 'all',
@@ -1799,7 +1800,7 @@ index 3d37506b46..f0c7922da4 100644
          icon: '',
          count: roots.length,
          on: this.spaceFilter_ === 'all',
-@@ -456,9 +456,9 @@ export class MeridianMissionElement extends CrLitElement {
+@@ -485,9 +485,9 @@ export class MeridianMissionElement extends CrLitElement {
        const n = counts.get(id) || 0;
        return {
          id,
@@ -1811,7 +1812,7 @@ index 3d37506b46..f0c7922da4 100644
        };
      };
      if (this.selected_ && !byId.has(this.selected_)) {
-@@ -499,7 +499,7 @@ export class MeridianMissionElement extends CrLitElement {
+@@ -562,7 +562,7 @@ export class MeridianMissionElement extends CrLitElement {
            depth,
            label: n.label,
            sublabel: n.sublabel && n.sublabel !== n.label ? n.sublabel : '',
@@ -1820,7 +1821,7 @@ index 3d37506b46..f0c7922da4 100644
            project: sub ? '' : n.project || '',
            status: shownStatus(n),
            statusText: statusText(n),
-@@ -543,22 +543,20 @@ export class MeridianMissionElement extends CrLitElement {
+@@ -618,22 +618,20 @@ export class MeridianMissionElement extends CrLitElement {
        label: n.label,
        sub: [
          n.sublabel !== n.label ? n.sublabel : null,
@@ -1849,7 +1850,7 @@ index 3d37506b46..f0c7922da4 100644
        canDismiss: !n.parentId && !!n.endedAt,
        space: (() => {
          const s = root && spaces.find(x => x.id === spaceOf(root));
-@@ -581,8 +579,8 @@ export class MeridianMissionElement extends CrLitElement {
+@@ -656,8 +654,8 @@ export class MeridianMissionElement extends CrLitElement {
                                         })),
        // Shown while the log is empty.
        emptyLog: n.log.length   ? '' :
@@ -1860,7 +1861,7 @@ index 3d37506b46..f0c7922da4 100644
      } :
                      null;
      this.historyRows_ = (snap.history || []).slice(0, 12).map(h => {
-@@ -591,10 +589,10 @@ export class MeridianMissionElement extends CrLitElement {
+@@ -666,10 +664,10 @@ export class MeridianMissionElement extends CrLitElement {
        return {
          label: h.label,
          project: h.project || '',
@@ -1875,32 +1876,36 @@ index 3d37506b46..f0c7922da4 100644
          duration: d < 60 ? `${d}s` :
              d < 3600     ? `${Math.floor(d / 60)}m` :
 diff --git a/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts b/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts
-index 9c8a709abc..dc4fee9e10 100644
+index 64f9c1ffc9..ebe77b0ed9 100644
 --- a/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts
-@@ -6,6 +6,7 @@ import {html, repeat} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -6,8 +6,8 @@ import {html, repeat} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {agentLogo} from './agent_logos.js';
  import {icon} from './icons.js';
 +import {t} from './i18n.js';
  import type {MeridianOnboardingElement} from './onboarding.js';
+-import {tr} from './improve_words.js';
  import {claudeApp, isMac, keyCaps} from './keys.js';
  
-@@ -16,7 +17,7 @@ export function getHtml(this: MeridianOnboardingElement) {
+ export function getHtml(this: MeridianOnboardingElement) {
+@@ -17,7 +17,7 @@ export function getHtml(this: MeridianOnboardingElement) {
    <div class="top">
      <div class="grow"></div>
      <button id="skip" class="skip" ?hidden="${this.step_ === 'done'}"
--        @click="${this.onSkipClick_}">Skip</button>
+-        @click="${this.onSkipClick_}">${tr('Пропустить', 'Skip')}</button>
 +        @click="${this.onSkipClick_}">${t('onboarding.skip')}</button>
    </div>
    <div class="stage">
      ${repeat([this.step_], s => s, () => html`
-@@ -47,38 +48,32 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -48,54 +48,32 @@ export function getHtml(this: MeridianOnboardingElement) {
          ${this.step_ === 'ai' ? html`
            <div class="ai-ask">
              <div class="ai-orb"><i></i><i></i><i></i></div>
--            <h2>We found ${this.aiBrand_} on your computer</h2>
--            <p class="ai-question">Set up Meridian for you?</p>
+-            <h2>${tr(`На компьютере есть ${this.aiBrand_}`,
+-                     `We found ${this.aiBrand_} on your computer`)}</h2>
+-            <p class="ai-question">${tr('Настроить Meridian под вас?',
+-                                        'Set up Meridian for you?')}</p>
 +            <h2>${t('onboarding.ai_found', {name: this.aiBrand_})}</h2>
 +            <p class="ai-question">${t('onboarding.set_up_for_you')}</p>
              <div class="ai-found">
@@ -1909,16 +1914,24 @@ index 9c8a709abc..dc4fee9e10 100644
              </div>
              <button id="aiYes" class="btn primary big"
                  ?disabled="${!!this.busy_}" @click="${this.onAiYesClick_}">
--              ${this.busy_ || 'Yes, set it up'}
+-              ${this.busy_ || tr('Да, настроить', 'Yes, set it up')}
 +              ${this.busy_ || t('onboarding.yes_set_up')}
              </button>
              <button id="aiNo" class="link" ?hidden="${!!this.busy_}"
--                @click="${this.onAiNoClick_}">Not now</button>
--            <p class="whisper">It will be able to control Meridian: open pages,
--              click and type, also on sites where you are signed in.
--              ${this.aiProvider_ ? html`To suggest your setup it gets only your
--                space names and the sites you use, never your pages, passwords
--                or history.` : ''}</p>
+-                @click="${this.onAiNoClick_}">${tr('Не сейчас', 'Not now')}</button>
+-            <p class="whisper">${tr(
+-                'Он сможет управлять Meridian: открывать страницы, нажимать ' +
+-                    'и печатать, в том числе на сайтах, где вы вошли в ' +
+-                    'аккаунт.',
+-                'It will be able to control Meridian: open pages, click and ' +
+-                    'type, also on sites where you are signed in.')}
+-              ${this.aiProvider_ ? tr(
+-                'Чтобы предложить настройку, он получит только названия ' +
+-                    'ваших пространств и сайты, которыми вы пользуетесь. ' +
+-                    'Ваши страницы, пароли и историю он не получит.',
+-                'To suggest your setup it gets only your space names and ' +
+-                    'the sites you use, never your pages, passwords or ' +
+-                    'history.') : ''}</p>
 +                @click="${this.onAiNoClick_}">${t('onboarding.not_now')}</button>
 +            <p class="whisper">${t('onboarding.ai_control')}
 +              ${this.aiProvider_ ? html`${t('onboarding.ai_control_what')}` : ''}</p>
@@ -1927,82 +1940,90 @@ index 9c8a709abc..dc4fee9e10 100644
          ${this.step_ === 'signin' ? html`
            <div class="ai-ask signin-step">
              <div class="ai-orb"><i></i><i></i><i></i></div>
--            <h2>Sign in to Claude Code</h2>
--            <p class="whisper top">Claude Code is on this computer but isn’t signed
--              in yet, so Meridian’s AI (Ask, Improve with AI) can’t use it.
--              Sign in once with your Claude account: a Terminal window opens
--              and your browser asks you to log in.</p>
+-            <h2>${tr('Войдите в Claude Code', 'Sign in to Claude Code')}</h2>
+-            <p class="whisper top">${tr(
+-                'Claude Code есть на этом компьютере, но вы в него ещё не ' +
+-                    'вошли, поэтому ИИ в Meridian (Ask и «Убрать лишнее») ' +
+-                    'не может им пользоваться. Войдите один раз со своим ' +
+-                    'аккаунтом Claude: откроется окно Терминала, а браузер ' +
+-                    'попросит вас войти.',
+-                'Claude Code is on this computer but isn’t signed in yet, ' +
+-                    'so Meridian’s AI (Ask, Improve with AI) can’t use it. ' +
+-                    'Sign in once with your Claude account: a Terminal ' +
+-                    'window opens and your browser asks you to log in.')}</p>
 +            <h2>${t('onboarding.sign_in_title')}</h2>
 +            <p class="whisper top">${t('onboarding.sign_in_text')}</p>
              <button id="signIn" class="btn primary big"
                  ?disabled="${!!this.busy_}" @click="${this.onSignInClick_}">
--              ${this.busy_ || 'Sign in to Claude'}</button>
+-              ${this.busy_ || tr('Войти в Claude', 'Sign in to Claude')}</button>
 +              ${this.busy_ || t('onboarding.sign_in_button')}</button>
              <button id="signInLater" class="link"
--                @click="${this.onSignInLaterClick_}">Later</button>
+-                @click="${this.onSignInLaterClick_}">${tr('Позже', 'Later')}</button>
 +                @click="${this.onSignInLaterClick_}">${t('onboarding.later')}</button>
              ${this.signInNote_ ? html`
                <p id="signInNote" class="whisper">${this.signInNote_}</p>` :
                  ''}
-@@ -87,37 +82,27 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -104,26 +82,27 @@ export function getHtml(this: MeridianOnboardingElement) {
          ${this.step_ === 'arc' && this.arc_ ? html`
            ${this.sources_.length ? html`
              <div class="sources" role="radiogroup"
--                aria-label="Where to move in from">
+-                aria-label="${tr('Откуда переехать', 'Where to move in from')}">
 +                aria-label="${t('onboarding.where_from')}">
                ${this.sources_.map(k => html`
                  <button class="source ${k === this.source_ ? 'on' : ''}"
                      role="radio" aria-checked="${k === this.source_}"
                      data-source="${k}" @click="${this.onSourceClick_}">
--                  From ${this.nameOf_(k)}</button>`)}
+-                  ${tr(`Из ${this.nameOf_(k)}`, `From ${this.nameOf_(k)}`)}</button>`)}
 +                  ${t('onboarding.from', {name: this.nameOf_(k)})}</button>`)}
              </div>` : ''}
--          <h2>Bring everything from ${this.sourceName_}</h2>
+-          <h2>${tr(`Перенести всё из ${this.sourceName_}`,
+-                   `Bring everything from ${this.sourceName_}`)}</h2>
 +          <h2>${t('onboarding.bring_everything', {name: this.sourceName_})}</h2>
            ${isMac && this.arc_.needsAccess ? html`
--            <p class="whisper top">macOS keeps ${this.sourceName_}’s
--              bookmarks and history private. Turn on Meridian in System
--              Settings › Privacy & Security › Full Disk Access, then open
--              Import from Another Browser again.</p>
+-            <p class="whisper top">${this.accessText_()}</p>
 +            <p class="whisper top">${t('onboarding.needs_access', {name: this.sourceName_})}</p>
              <button id="fullDisk" class="pill"
--                @click="${this.onFullDiskClick_}">Open System Settings</button>
+-                @click="${this.onFullDiskClick_}">${
+-                    tr('Открыть Системные настройки',
+-                       'Open System Settings')}</button>
 +                @click="${this.onFullDiskClick_}">${t('onboarding.open_system_settings')}</button>
            ` : html`
-           <p class="whisper top">${
-               this.source_ === 'arc' ?
--              'Your spaces, pinned tabs and favorites move over as they are. ' +
--                  'Arc stays untouched.' :
+-          <p class="whisper top">${this.moveText_()}</p>
++          <p class="whisper top">${
++              this.source_ === 'arc' ?
 +              t('onboarding.arc_moves') :
-               this.limited_ ?
--              `Your ${this.sourceName_} bookmarks become pinned tabs in a ` +
--                  `space, and your history comes too. ${this.sourceName_} ` +
--                  'stays untouched.' :
--              `Each ${this.sourceName_} profile becomes a space: its ` +
--                  'bookmarks as pinned tabs, the tabs you had open in Today. ' +
--                  `${this.sourceName_} stays untouched.`}</p>
++              this.limited_ ?
 +              t('onboarding.limited_moves', {name: this.sourceName_}) :
 +              t('onboarding.profile_moves', {name: this.sourceName_})}</p>
            ${this.limited_ ? html`
--            <p class="whisper limited" id="limited">Only bookmarks and history
--              come from ${this.sourceName_}: its open tabs, passwords and
--              sign-ins stay there.</p>` : ''}
+-            <p class="whisper limited" id="limited">${this.limitedText_()}</p>` :
+-              ''}
 +            <p class="whisper limited" id="limited">${t('onboarding.limited_note', {name: this.sourceName_})}</p>` : ''}
            <div class="arc-move">
              <div class="arc-stats">
                ${this.stats_.map(x => html`<b>${x}</b>`)}
-@@ -134,35 +119,31 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -140,52 +119,31 @@ export function getHtml(this: MeridianOnboardingElement) {
                    @click="${this.onLoginsClick_}">
                  <span class="opt-ic">${icon('lock', 16)}</span>
                  ${isMac ? html`
--                <span><b>Stay signed in to your sites</b>
--                  <em>Sign-ins, saved passwords and cards, so you don’t have
--                    to log in everywhere again</em></span>` : html`
--                <span><b>Saved passwords and cards too</b>
--                  <em>And sign-ins where ${this.sourceName_} lets another
--                    browser read them: Chrome and others lock theirs to
--                    themselves, and then sites ask you to sign in once
--                    more</em></span>`}
+-                <span><b>${tr('Остаться в аккаунтах на сайтах',
+-                              'Stay signed in to your sites')}</b>
+-                  <em>${tr('Входы на сайты, сохранённые пароли и карты, ' +
+-                               'чтобы не входить везде заново',
+-                           'Sign-ins, saved passwords and cards, so you ' +
+-                               'don’t have to log in everywhere again')}</em>
+-                </span>` : html`
+-                <span><b>${tr('И сохранённые пароли с картами',
+-                              'Saved passwords and cards too')}</b>
+-                  <em>${tr(`И входы на сайты, если ${this.sourceName_} ` +
+-                               'даёт их прочитать другому браузеру. Chrome ' +
+-                               'и некоторые другие держат их только для ' +
+-                               'себя, и тогда сайты попросят войти ещё раз',
+-                           `And sign-ins where ${this.sourceName_} lets ` +
+-                               'another browser read them: Chrome and ' +
+-                               'others lock theirs to themselves, and then ' +
+-                               'sites ask you to sign in once more')}</em>
+-                </span>`}
 +                <span><b>${t('onboarding.logins_title_mac')}</b>
 +                  <em>${t('onboarding.logins_sub_mac')}</em></span>` : html`
 +                <span><b>${t('onboarding.logins_title_win')}</b>
@@ -2012,78 +2033,107 @@ index 9c8a709abc..dc4fee9e10 100644
            </div>`}
            ${this.canStartFresh_ ? html`
              <button id="fresh" class="link" @click="${this.onFreshClick_}">
--              Start fresh instead</button>` : ''}
+-              ${tr('Лучше начать с чистого листа',
+-                   'Start fresh instead')}</button>` : ''}
 +              ${t('onboarding.start_fresh')}</button>` : ''}
            ${this.note_ ? html`<p class="whisper">${this.note_}</p>` : ''}
          ` : ''}
  
          ${this.step_ === 'arc' && !this.arc_ ? html`
--          <h2>${this.anyBrowser_ ? html`No other browser on this computer` :
--                                  html`${this.sourceName_} isn’t on this computer`}</h2>
--          <p class="whisper">There is nothing to bring over.</p>` : ''}
+-          <h2>${this.anyBrowser_ ?
+-              tr('На компьютере нет других браузеров',
+-                 'No other browser on this computer') :
+-              tr(`${this.sourceName_} на этом компьютере нет`,
+-                 `${this.sourceName_} isn’t on this computer`)}</h2>
+-          <p class="whisper">${tr('Переносить нечего.',
+-                                  'There is nothing to bring over.')}</p>` :
+-          ''}
 +          <h2>${this.anyBrowser_ ? html`${t('onboarding.no_other_browser')}` :
 +                                  html`${t('onboarding.browser_missing', {name: this.sourceName_})}`}</h2>
 +          <p class="whisper">${t('onboarding.nothing_to_bring')}</p>` : ''}
  
          ${this.step_ === 'tailor' ? html`
--          <h2>Let’s make it yours</h2>
+-          <h2>${tr('Настроим под вас', 'Let’s make it yours')}</h2>
 +          <h2>${t('onboarding.tailor_title')}</h2>
            <div class="tailor">
              <div class="consent" ?hidden="${this.thinking_}">
                <button id="useApps" class="pill ${this.useApps_ ? 'on' : ''}"
                    @click="${this.onUseAppsClick_}">
--                ${icon('grid', 15)} Look at the apps I use
+-                ${icon('grid', 15)} ${tr('Посмотреть, какими приложениями я пользуюсь',
+-                                         'Look at the apps I use')}
 +                ${icon('grid', 15)} ${t('onboarding.look_at_apps')}
                </button>
              </div>
              <div class="think" ?hidden="${!this.thinking_}">
-@@ -175,18 +156,13 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -198,29 +156,13 @@ export function getHtml(this: MeridianOnboardingElement) {
              </div>
            </div>
            ${this.asksAi_() ? html`
--            <p class="whisper">To suggest spaces and favorites that fit you,
--              ${this.aiName_()} gets your space names and the sites you use,
--              never your pages, passwords or history, and nothing changes
--              until you say so.</p>` : html`
--            <p class="whisper">Meridian suggests spaces and favorites that fit
--              you. This happens on your computer: nothing is sent anywhere, and
--              nothing changes until you say so.</p>`}` : ''}
+-            <p class="whisper">${tr(
+-                'Чтобы предложить подходящие пространства и избранное, ' +
+-                    `${this.aiName_()} получит названия ваших пространств ` +
+-                    'и сайты, которыми вы пользуетесь. Ваши страницы, ' +
+-                    'пароли и историю он не получит, и ничего не изменится, ' +
+-                    'пока вы не согласитесь.',
+-                'To suggest spaces and favorites that fit you, ' +
+-                    `${this.aiName_()} gets your space names and the sites ` +
+-                    'you use, never your pages, passwords or history, and ' +
+-                    'nothing changes until you say so.')}</p>` : html`
+-            <p class="whisper">${tr(
+-                'Meridian предложит пространства и избранное под вас. Всё ' +
+-                    'происходит на вашем компьютере: ничего никуда не ' +
+-                    'отправляется и ничего не изменится, пока вы не ' +
+-                    'согласитесь.',
+-                'Meridian suggests spaces and favorites that fit you. This ' +
+-                    'happens on your computer: nothing is sent anywhere, ' +
+-                    'and nothing changes until you say so.')}</p>`}` : ''}
 +            <p class="whisper">${t('onboarding.tailor_ai', {name: this.aiName_()})}</p>` : html`
 +            <p class="whisper">${t('onboarding.tailor_local')}</p>`}` : ''}
  
          ${this.step_ === 'preview' ? html`
            <div class="preview-title">
              <span class="persona">${this.persona_}</span>
--            <h2>Here’s your Meridian</h2>
+-            <h2>${tr('Вот ваш Meridian', 'Here’s your Meridian')}</h2>
 +            <h2>${t('onboarding.preview_title')}</h2>
            </div>
            <div class="pv-window">
              <div class="pv-side">
-@@ -219,32 +195,25 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -253,46 +195,25 @@ export function getHtml(this: MeridianOnboardingElement) {
  
          ${this.step_ === 'claude' ? html`
            <div class="claude-step">
--            <h2>Claude needs a quick restart</h2>
--            <p class="whisper top">Claude closes and opens again so it can
--              use Meridian. If something there isn’t saved, Claude asks
--              first.</p>
--            <p class="whisper tight">The first time Claude works in Meridian,
--              it asks for permission. Click <b>Allow</b>:</p>
+-            <h2>${tr('Claude нужно быстро перезапустить',
+-                     'Claude needs a quick restart')}</h2>
+-            <p class="whisper top">${tr(
+-                'Claude закроется и откроется снова, чтобы работать с ' +
+-                    'Meridian. Если там что-то не сохранено, Claude сначала ' +
+-                    'спросит.',
+-                'Claude closes and opens again so it can use Meridian. If ' +
+-                    'something there isn’t saved, Claude asks first.')}</p>
+-            <p class="whisper tight">${tr(
+-                'Когда Claude впервые начнёт работать в Meridian, он ' +
+-                    'спросит разрешение. Нажмите',
+-                'The first time Claude works in Meridian, it asks for ' +
+-                    'permission. Click')} <b>Allow</b>:</p>
 +            <h2>${t('onboarding.claude_restart_title')}</h2>
 +            <p class="whisper top">${t('onboarding.claude_restart_text')}</p>
 +            <p class="whisper tight">${t('onboarding.claude_permission_before')}<b>${t('onboarding.allow')}</b>${t('onboarding.claude_permission_after')}</p>
              <meridian-allow-mock></meridian-allow-mock>
--            <p class="whisper small">Its words may differ a little. Meridian
--              may ask too before Claude changes something here: Allow that as
--              well.</p>
+-            <p class="whisper small">${tr(
+-                'Слова там могут немного отличаться. Meridian тоже может ' +
+-                    'спросить, прежде чем Claude что-то здесь изменит: ' +
+-                    'разрешите и это.',
+-                'Its words may differ a little. Meridian may ask too ' +
+-                    'before Claude changes something here: Allow that as ' +
+-                    'well.')}</p>
 +            <p class="whisper small">${t('onboarding.claude_words_may_differ')}</p>
              <button id="restartClaude" class="btn primary big"
                  ?disabled="${!!this.busy_}"
                  @click="${this.onRestartClaudeClick_}">
--              ${this.busy_ || 'Restart Claude'}</button>
+-              ${this.busy_ || tr('Перезапустить Claude', 'Restart Claude')}</button>
 +              ${this.busy_ || t('onboarding.restart_claude')}</button>
              <button id="restartLater" class="link" ?hidden="${!!this.busy_}"
--                @click="${this.onRestartLaterClick_}">Later</button>
+-                @click="${this.onRestartLaterClick_}">${tr('Позже', 'Later')}</button>
 +                @click="${this.onRestartLaterClick_}">${t('onboarding.later')}</button>
              ${this.restartNote_ ? html`
                <p id="restartNote" class="whisper">${this.restartNote_}</p>` :
@@ -2091,28 +2141,37 @@ index 9c8a709abc..dc4fee9e10 100644
            </div>` : ''}
  
          ${this.step_ === 'try' ? html`
--          <h2>Try it with Claude</h2>
--          <p class="whisper top">Pick one. Meridian gets the page ready and
--            opens Claude with your request typed in. Press Enter there, then
--            Allow.</p>
+-          <h2>${tr('Попробуйте с Claude', 'Try it with Claude')}</h2>
+-          <p class="whisper top">${tr(
+-              'Выберите что-нибудь. Meridian подготовит страницу и откроет ' +
+-                  'Claude с уже набранной просьбой. Нажмите там Enter, а ' +
+-                  'потом Allow.',
+-              'Pick one. Meridian gets the page ready and opens Claude with ' +
+-                  'your request typed in. Press Enter there, then Allow.')}</p>
 +          <h2>${t('onboarding.try_title')}</h2>
 +          <p class="whisper top">${t('onboarding.try_text')}</p>
            <div class="showcase">
              <meridian-showcase @meridian-showcase="${this.onMeridianShowcase_}">
              </meridian-showcase>
-@@ -253,59 +222,55 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -301,82 +222,55 @@ export function getHtml(this: MeridianOnboardingElement) {
          ${this.step_ === 'default' ? html`
            <div class="hero">
              <div class="mark">${icon('link', 46)}</div>
--            <h2>Open your links in Meridian?</h2>
--            <p class="whisper">Links from Mail, Slack, Notion and other apps
--              will open here instead of your old browser. You can change this
--              any time.</p>
+-            <h2>${tr('Открывать ссылки в Meridian?',
+-                     'Open your links in Meridian?')}</h2>
+-            <p class="whisper">${tr(
+-                'Ссылки из Почты, Slack, Notion и других приложений будут ' +
+-                    'открываться здесь, а не в старом браузере. Это можно ' +
+-                    'поменять в любой момент.',
+-                'Links from Mail, Slack, Notion and other apps will open ' +
+-                    'here instead of your old browser. You can change this ' +
+-                    'any time.')}</p>
 +            <h2>${t('onboarding.default_title')}</h2>
 +            <p class="whisper">${t('onboarding.default_text')}</p>
              <button id="useMeridian" class="btn primary big default-btn"
                  @click="${this.onDefaultClick_}">
--              ${icon('check', 16)} Yes, use Meridian
+-              ${icon('check', 16)} ${tr('Да, открывать в Meridian',
+-                                        'Yes, use Meridian')}
 +              ${icon('check', 16)} ${t('onboarding.yes_use_meridian')}
              </button>
            </div>` : ''}
@@ -2120,31 +2179,40 @@ index 9c8a709abc..dc4fee9e10 100644
          ${this.step_ === 'done' ? html`
            <div class="hero">
              <div class="mark done">${icon('check', 54)}</div>
--            <h1>You’re all set</h1>
--            <p class="whisper">Press ${keyCaps('⌘T').map(k => html`<kbd>${k}</kbd>`)} to open a new tab
--              or find anything you had open.</p>
+-            <h1>${tr('Всё готово', 'You’re all set')}</h1>
+-            <p class="whisper">${tr('Нажмите', 'Press')} ${keyCaps('⌘T').map(k => html`<kbd>${k}</kbd>`)}${
+-                tr(', чтобы открыть новую вкладку или найти всё, что у вас ' +
+-                       'было открыто.',
+-                   ' to open a new tab or find anything you had open.')}</p>
 +            <h1>${t('onboarding.done_title')}</h1>
 +            <p class="whisper">${t('onboarding.done_press')} ${keyCaps('⌘T').map(k => html`<kbd>${k}</kbd>`)}${t('onboarding.done_after')}</p>
              ${this.note_ ? html`<p class="whisper">${this.note_}</p>` : ''}
              ${this.passwordsFile_ ? html`
                <button id="passwordsFile" class="pill"
                    @click="${this.onPasswordsFileClick_}">
--                ${icon('lock', 15)} Import passwords from a file</button>` : ''}
+-                ${icon('lock', 15)} ${tr('Импортировать пароли из файла',
+-                                         'Import passwords from a file')}</button>` : ''}
 +                ${icon('lock', 15)} ${t('onboarding.import_passwords')}</button>` : ''}
              <div class="tries ${this.showGetClaude_() ? 'four' : ''}">
                <button class="try" data-try="ask" @click="${this.onTryClick_}">
                  <span class="try-ic">${icon('sparkles', 17)}</span>
--                <b>Ask about a page</b><em>Get an answer from what’s open</em>
+-                <b>${tr('Спросить о странице', 'Ask about a page')}</b><em>${
+-                    tr('Ответ по тому, что открыто',
+-                       'Get an answer from what’s open')}</em>
 +                <b>${t('onboarding.try_ask')}</b><em>${t('onboarding.try_ask_sub')}</em>
                </button>
                <button class="try" data-try="boost" @click="${this.onTryClick_}">
                  <span class="try-ic">${icon('sliders', 17)}</span>
--                <b>Clean up a site</b><em>Remove what distracts you</em>
+-                <b>${tr('Почистить сайт', 'Clean up a site')}</b><em>${
+-                    tr('Убрать то, что отвлекает',
+-                       'Remove what distracts you')}</em>
 +                <b>${t('onboarding.try_boost')}</b><em>${t('onboarding.try_boost_sub')}</em>
                </button>
                <button class="try" data-try="split" @click="${this.onTryClick_}">
                  <span class="try-ic">${icon('split', 17)}</span>
--                <b>Two tabs side by side</b><em>Read and work at once</em>
+-                <b>${tr('Две вкладки рядом', 'Two tabs side by side')}</b><em>${
+-                    tr('Читать и работать одновременно',
+-                       'Read and work at once')}</em>
 +                <b>${t('onboarding.try_split')}</b><em>${t('onboarding.try_split_sub')}</em>
                </button>
                <!-- No agent at all: Claude, as a tile of the same grid. -->
@@ -2152,8 +2220,10 @@ index 9c8a709abc..dc4fee9e10 100644
                  <button id="getClaude" class="try"
                      @click="${this.onGetClaudeClick_}">
                    <span class="try-ic">${icon('external', 17)}</span>
--                  <b>Get ${claudeApp}</b>
--                  <em>Free; Meridian sets it up for you</em>
+-                  <b>${tr(`Установить ${claudeApp.replace(' for ', ' для ')}`,
+-                          `Get ${claudeApp}`)}</b>
+-                  <em>${tr('Бесплатно, Meridian всё настроит сам',
+-                           'Free; Meridian sets it up for you')}</em>
 +                  <b>${t('onboarding.get_claude', {name: claudeApp})}</b>
 +                  <em>${t('onboarding.get_claude_sub')}</em>
                  </button>` : ''}
@@ -2161,63 +2231,88 @@ index 9c8a709abc..dc4fee9e10 100644
              ${this.desktopConnected_ && !this.canRestartClaude_ ? html`
                <div class="ai-done">
                  <span>${this.restartNote_ || (this.canRestartClaude_ ?
--                    'Restart Claude, then ask it to do something in Meridian.' :
--                    'Close Claude and open it again, then ask it to do ' +
--                        'something in Meridian.')}
+-                    tr('Перезапустите Claude и попросите его что-нибудь ' +
+-                           'сделать в Meridian.',
+-                       'Restart Claude, then ask it to do something in ' +
+-                           'Meridian.') :
+-                    tr('Закройте Claude, откройте снова и попросите его ' +
+-                           'что-нибудь сделать в Meridian.',
+-                       'Close Claude and open it again, then ask it to do ' +
+-                           'something in Meridian.'))}
 +                    t('onboarding.restart_then_ask') :
 +                    t('onboarding.close_then_ask'))}
                  </span>
                  ${!this.restartNote_ && this.canRestartClaude_ ? html`
                    <button id="restartClaude" class="btn ghost restart"
--                      @click="${this.onRestartClick_}">Restart Claude</button>` :
+-                      @click="${this.onRestartClick_}">${
+-                          tr('Перезапустить Claude', 'Restart Claude')}</button>` :
 +                      @click="${this.onRestartClick_}">${t('onboarding.restart_claude')}</button>` :
                      ''}
                </div>` : ''}
              ${this.restartApps_.length ? html`
-@@ -314,7 +279,7 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -385,8 +279,7 @@ export function getHtml(this: MeridianOnboardingElement) {
                </div>` : ''}
              ${this.canUndo_ ? html`
                <button id="undoSetup" class="link"
--                  @click="${this.onUndoSetupClick_}">Undo this setup</button>` :
+-                  @click="${this.onUndoSetupClick_}">${
+-                      tr('Отменить эту настройку', 'Undo this setup')}</button>` :
 +                  @click="${this.onUndoSetupClick_}">${t('onboarding.undo_setup')}</button>` :
                  ''}
              <!-- Last, so nothing above moves when it comes in. -->
              ${this.checks_.length ? html`
-@@ -343,7 +308,7 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -415,8 +308,7 @@ export function getHtml(this: MeridianOnboardingElement) {
      <div class="dots">
        ${this.dots_.map(d => html`
          <button class="dot ${d.cls}" data-index="${d.index}"
--            aria-label="Step ${d.index + 1}" @click="${this.onDotClick_}">
+-            aria-label="${tr(`Шаг ${d.index + 1}`, `Step ${d.index + 1}`)}"
+-            @click="${this.onDotClick_}">
 +            aria-label="${t('onboarding.step_n', {n: d.index + 1})}" @click="${this.onDotClick_}">
          </button>`)}
      </div>
      <button id="next"
-@@ -359,40 +324,31 @@ export function getHtml(this: MeridianOnboardingElement) {
+@@ -432,66 +324,31 @@ export function getHtml(this: MeridianOnboardingElement) {
    ${isMac && this.confirmLogins_ ? html`
      <div class="confirm" role="dialog" aria-modal="true">
        <div class="card">
--        <h3>Your Mac will ask for permission</h3>
--        <p>To keep you signed in to your sites, Meridian copies
--          ${this.sourceName_}’s sign-ins, saved passwords and cards.
--          Your Mac will ask whether Meridian may read them: type the password
--          you unlock your Mac with and click <b>Allow</b>. Meridian needs this
--          only now, so there’s no need for Always Allow.</p>
+-        <h3>${tr('Mac попросит разрешение',
+-                 'Your Mac will ask for permission')}</h3>
+-        <p>${tr(
+-            'Чтобы вы остались в аккаунтах на сайтах, Meridian скопирует ' +
+-                `входы, сохранённые пароли и карты из ${this.sourceName_}. ` +
+-                'Mac спросит, можно ли Meridian их прочитать: введите ' +
+-                'пароль, которым вы разблокируете Mac, и нажмите',
+-            'To keep you signed in to your sites, Meridian copies ' +
+-                `${this.sourceName_}’s sign-ins, saved passwords and ` +
+-                'cards. Your Mac will ask whether Meridian may read them: ' +
+-                'type the password you unlock your Mac with and click')}
+-          <b>${tr('Разрешить', 'Allow')}</b>${tr(
+-            '. Это нужно только сейчас, поэтому «Всегда разрешать» не нужно.',
+-            '. Meridian needs this only now, so there’s no need for Always ' +
+-                'Allow.')}</p>
 +        <h3>${t('onboarding.confirm_title')}</h3>
 +        <p>${t('onboarding.confirm_before', {name: this.sourceName_})}<b>${t('onboarding.allow')}</b>${t('onboarding.confirm_after')}</p>
          <div class="mac-ask">
            <meridian-mac-ask kind="keychain" .app="${this.keychainName_}">
            </meridian-mac-ask>
          </div>
--        <p class="small">Nothing leaves your computer, and ${this.sourceName_}
--          stays as it is. Pressed Deny? Your tabs and bookmarks still come
--          over; bring the sign-ins later from ${this.importPath_()}.</p>
+-        <p class="small">${tr(
+-            `Ничего не покидает ваш компьютер, а ${this.sourceName_} ` +
+-                'останется как есть. Нажали «Запретить»? Вкладки и закладки ' +
+-                'всё равно перенесутся, а входы можно будет перенести ' +
+-                `позже: ${this.importPath_()}.`,
+-            `Nothing leaves your computer, and ${this.sourceName_} stays ` +
+-                'as it is. Pressed Deny? Your tabs and bookmarks still come ' +
+-                'over; bring the sign-ins later from ' +
+-                `${this.importPath_()}.`)}</p>
 +        <p class="small">${t('onboarding.confirm_small', {name: this.sourceName_})}${this.importPath_()}.</p>
          <div class="card-actions">
            <button id="confirmCancel" class="btn ghost"
--              @click="${this.onConfirmCancelClick_}">Cancel</button>
+-              @click="${this.onConfirmCancelClick_}">${
+-                  tr('Отмена', 'Cancel')}</button>
 +              @click="${this.onConfirmCancelClick_}">${t('onboarding.cancel')}</button>
            <button id="confirmContinue" class="btn primary"
--              @click="${this.onConfirmContinueClick_}">Continue</button>
+-              @click="${this.onConfirmContinueClick_}">${
+-                  tr('Продолжить', 'Continue')}</button>
 +              @click="${this.onConfirmContinueClick_}">${t('onboarding.continue')}</button>
          </div>
        </div>
@@ -2225,69 +2320,113 @@ index 9c8a709abc..dc4fee9e10 100644
    ${this.confirmRestart_ ? html`
      <div class="confirm" role="dialog" aria-modal="true">
        <div class="card">
--        <h3>Restart Claude?</h3>
--        <p>Claude will close and open again so it can use Meridian. If you have
--          unsaved work there, Claude asks first, and nothing is forced. A first
--          request will be waiting in Claude and on your clipboard. It only
--          runs if you press Enter.</p>
+-        <h3>${tr('Перезапустить Claude?', 'Restart Claude?')}</h3>
+-        <p>${tr(
+-            'Claude закроется и откроется снова, чтобы работать с ' +
+-                'Meridian. Если там есть несохранённое, Claude сначала ' +
+-                'спросит, ничего не закроется насильно. Первая просьба ' +
+-                'будет ждать в Claude и в буфере обмена и выполнится, ' +
+-                'только если вы нажмёте Enter.',
+-            'Claude will close and open again so it can use Meridian. If ' +
+-                'you have unsaved work there, Claude asks first, and ' +
+-                'nothing is forced. A first request will be waiting in ' +
+-                'Claude and on your clipboard. It only runs if you press ' +
+-                'Enter.')}</p>
 +        <h3>${t('onboarding.confirm_restart_title')}</h3>
 +        <p>${t('onboarding.confirm_restart_text')}</p>
          <div class="card-actions">
            <button class="btn ghost"
--              @click="${this.onRestartCancelClick_}">Cancel</button>
+-              @click="${this.onRestartCancelClick_}">${
+-                  tr('Отмена', 'Cancel')}</button>
 +              @click="${this.onRestartCancelClick_}">${t('onboarding.cancel')}</button>
            <button id="restartGo" class="btn primary"
--              @click="${this.onRestartGoClick_}">Restart</button>
+-              @click="${this.onRestartGoClick_}">${
+-                  tr('Перезапустить', 'Restart')}</button>
 +              @click="${this.onRestartGoClick_}">${t('onboarding.restart')}</button>
          </div>
        </div>
      </div>` : ''}
 diff --git a/chrome/browser/resources/webui_browser/meridian/onboarding.ts b/chrome/browser/resources/webui_browser/meridian/onboarding.ts
-index 2c03a09999..b5509db19d 100644
+index 7b5ad23de5..52573e5ebe 100644
 --- a/chrome/browser/resources/webui_browser/meridian/onboarding.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/onboarding.ts
-@@ -25,6 +25,7 @@ import './mac_ask.js';
- import './showcase.js';
+@@ -26,7 +26,8 @@ import './showcase.js';
  
+ import {arcBoostsNote} from './arc_summary.js';
  import {heroCta} from './hero_picker.js';
+-import {improveInRussian, tr} from './improve_words.js';
 +import {t} from './i18n.js';
++import {tr} from './improve_words.js';
  import {IMPORT_KINDS, IMPORT_SOURCES, sourceName} from './import_sources.js';
  import {isMac} from './keys.js';
  import {getCss} from './onboarding.css.js';
-@@ -41,7 +42,8 @@ const RESTART_TO_USE =
+@@ -44,7 +45,7 @@ const RESTART_TO_USE =
  function namesText(names: string[]): string {
    return names.length < 2 ?
        names.join('') :
--      `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+-      `${names.slice(0, -1).join(', ')} ${tr('и', 'and')} ${
 +      `${names.slice(0, -1).join(', ')} ${t('shared.and')} ${
-+          names[names.length - 1]}`;
+           names[names.length - 1]}`;
  }
  
- const HELLOS = [
-@@ -69,11 +71,6 @@ const FAV_COLORS: Record<string, string> = {
+@@ -73,41 +74,6 @@ const FAV_COLORS: Record<string, string> = {
    'Microsoft Teams': '#6264a7',
  };
  
--// "1 profile", "12 open tabs": a count and its word.
--function count(n: number, one: string, many = `${one}s`): string {
--  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+-// A count and its word in the browser's language: "1 profile", "12 open
+-// tabs"; «1 профиль», «3 профиля», «12 профилей». `word` is one of WORDS.
+-const WORDS: Record<string, {en: [string, string], ru: [string, string, string]}> = {
+-  profile: {en: ['profile', 'profiles'], ru: ['профиль', 'профиля', 'профилей']},
+-  bookmark: {en: ['bookmark', 'bookmarks'], ru: ['закладка', 'закладки', 'закладок']},
+-  page: {en: ['page', 'pages'], ru: ['страница', 'страницы', 'страниц']},
+-  openTab: {en: ['open tab', 'open tabs'],
+-            ru: ['открытая вкладка', 'открытые вкладки', 'открытых вкладок']},
+-  password: {en: ['password', 'passwords'], ru: ['пароль', 'пароля', 'паролей']},
+-  space: {en: ['space', 'spaces'],
+-          ru: ['пространство', 'пространства', 'пространств']},
+-  tab: {en: ['tab', 'tabs'], ru: ['вкладка', 'вкладки', 'вкладок']},
+-  favorite: {en: ['favorite', 'favorites'],
+-             ru: ['сайт в избранном', 'сайта в избранном', 'сайтов в избранном']},
+-  card: {en: ['card', 'cards'], ru: ['карта', 'карты', 'карт']},
+-  signIn: {en: ['sign-in', 'sign-ins'], ru: ['вход', 'входа', 'входов']},
+-  pinnedTab: {en: ['pinned tab', 'pinned tabs'],
+-              ru: ['закреплённая вкладка', 'закреплённые вкладки',
+-                   'закреплённых вкладок']},
+-};
+-
+-export function count(n: number, word: string): string {
+-  const w = WORDS[word]!;
+-  if (!improveInRussian()) {
+-    return `${n.toLocaleString('en-US')} ${n === 1 ? w.en[0] : w.en[1]}`;
+-  }
+-  const tens = n % 100;
+-  const ones = n % 10;
+-  const form = tens >= 11 && tens <= 14 ? 2 :
+-      ones === 1                        ? 0 :
+-      ones >= 2 && ones <= 4            ? 1 :
+-                                          2;
+-  return `${n.toLocaleString('ru-RU')} ${w.ru[form]}`;
 -}
 -
  // The moving-in step's counts. Chrome and the other Chromium browsers: their
  // profiles, the tabs they have open, bookmarks and saved passwords; Firefox
  // and Safari: bookmarks and pages of history; Arc: spaces, tabs and
-@@ -81,24 +78,31 @@ function count(n: number, one: string, many = `${one}s`): string {
+@@ -115,32 +81,33 @@ export function count(n: number, word: string): string {
  export function statsOf(kind: string, p: ArcPreview): string[] {
    if (IMPORT_SOURCES[kind]?.limited) {
      return [
 -      p.spaceCount > 1 ? count(p.spaceCount, 'profile') : '',
 -      count(p.pinnedCount, 'bookmark'),
--      p.historyCount ? count(p.historyCount, 'page', 'pages') + ' of history' :
--                       '',
 +      p.spaceCount > 1 ?
 +          t('onboarding.n_profiles', {n: p.spaceCount.toLocaleString()}) : '',
 +      t('onboarding.n_bookmarks', {n: p.pinnedCount.toLocaleString()}),
-+      p.historyCount ?
+       // Safari: the tabs that were open in it (its last session).
+-      p.todayCount ? count(p.todayCount, 'openTab') : '',
++      p.todayCount ?
++          t('onboarding.n_open_tabs', {n: p.todayCount.toLocaleString()}) : '',
+       p.historyCount ?
+-          count(p.historyCount, 'page') + tr(' истории', ' of history') :
+-          '',
 +          t('onboarding.n_history', {n: p.historyCount.toLocaleString()}) :
 +                           '',
      ].filter(x => x);
@@ -2295,86 +2434,95 @@ index 2c03a09999..b5509db19d 100644
    if (kind !== 'arc') {
      return [
 -      count(p.spaceCount, 'profile'),
--      p.todayCount ? count(p.todayCount, 'open tab') : '',
+-      p.todayCount ? count(p.todayCount, 'openTab') : '',
 -      p.pinnedCount ? count(p.pinnedCount, 'bookmark') : '',
 -      p.passwordCount ? count(p.passwordCount, 'password') : '',
+-      p.historyCount ?
+-          count(p.historyCount, 'page') + tr(' истории', ' of history') :
 +      t('onboarding.n_profiles', {n: p.spaceCount.toLocaleString()}),
 +      p.todayCount ?
 +          t('onboarding.n_open_tabs', {n: p.todayCount.toLocaleString()}) : '',
 +      t('onboarding.n_bookmarks', {n: p.pinnedCount.toLocaleString()}),
 +      p.passwordCount ?
 +          t('onboarding.n_passwords', {n: p.passwordCount.toLocaleString()}) :
-+          '',
+           '',
      ].filter(x => x);
    }
    return [
 -    count(p.spaceCount, 'space'),
 -    count(p.pinnedCount + p.todayCount, 'tab'),
 -    p.favoriteCount ? count(p.favoriteCount, 'favorite') : '',
+-    p.historyCount ?
+-        count(p.historyCount, 'page') + tr(' истории', ' of history') :
 +    t('onboarding.n_spaces', {n: p.spaceCount.toLocaleString()}),
 +    t('onboarding.n_tabs', {n: (p.pinnedCount + p.todayCount).toLocaleString()}),
 +    p.favoriteCount ?
 +        t('onboarding.n_favorites', {n: p.favoriteCount.toLocaleString()}) :
-+        '',
+         '',
    ].filter(x => x);
  }
- 
-@@ -477,14 +481,14 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -580,15 +547,14 @@ export class MeridianOnboardingElement extends CrLitElement {
        hero: heroCta(this.heroPersona_),
        ai: '',
        signin: '',
--      arc: this.arc_ && !this.arc_.needsAccess ? 'Bring everything' :
--                                                 'Continue',
--      tailor: 'Suggest a setup',
--      preview: 'Looks great',
+-      arc: this.arc_ && !this.arc_.needsAccess ?
+-          tr('Перенести всё', 'Bring everything') :
+-          tr('Продолжить', 'Continue'),
+-      tailor: tr('Предложить настройку', 'Suggest a setup'),
+-      preview: tr('Отлично', 'Looks great'),
 +      arc: this.arc_ && !this.arc_.needsAccess ? t('onboarding.next_bring') :
 +                                                   t('onboarding.next_continue'),
 +      tailor: t('onboarding.next_suggest'),
 +      preview: t('onboarding.next_looks_great'),
        claude: '',
--      try: 'Maybe later',
--      default: 'Not now',
--      done: 'Start browsing',
+-      try: tr('Может быть, позже', 'Maybe later'),
+-      default: tr('Не сейчас', 'Not now'),
+-      done: tr('Начать', 'Start browsing'),
 +      try: t('onboarding.next_maybe_later'),
 +      default: t('onboarding.next_not_now'),
 +      done: t('onboarding.next_start_browsing'),
      }[this.step_];
-     this.canStartFresh_ = this.steps_.includes('hello');
-     this.arcSpaces_ = (this.arc_?.spaces || []).map(
-@@ -534,14 +538,10 @@ export class MeridianOnboardingElement extends CrLitElement {
-     const n = this.keptSpaces_.length;
+     // (Here, not when the preview is read: in the page's language.)
+     this.stats_ = this.arc_ ? statsOf(this.source_, this.arc_) : [];
+@@ -647,16 +613,10 @@ export class MeridianOnboardingElement extends CrLitElement {
+             n === 1 ? 'it is' : 'they are'}. `;
      if (n && this.hasOwnSpaces_() && this.chips_.length &&
          this.chips_.every(c => c.off)) {
--      return `Your ${count(n, 'space')} ${n === 1 ? 'stays' : 'stay'} as ${
--                 n === 1 ? 'it is' : 'they are'}. ` +
--          'The suggested spaces are off: click one to add it.';
+-      return kept +
+-          tr('Предложенные пространства выключены: нажмите на любое, ' +
+-                 'чтобы добавить его.',
+-             'The suggested spaces are off: click one to add it.');
 +      return t('onboarding.preview_stays_off', {n});
      }
--    return n ? `Your ${count(n, 'space')} ${n === 1 ? 'stays' : 'stay'} as ${
--                   n === 1 ? 'it is' : 'they are'}. ` +
--            'Click anything new to leave it out.' :
--               'Click anything to leave it out.';
+-    return n ? kept +
+-            tr('Нажмите на новое, если оно не нужно.',
+-               'Click anything new to leave it out.') :
+-               tr('Нажмите на то, что не нужно, и оно не добавится.',
+-                  'Click anything to leave it out.');
 +    return n ? t('onboarding.preview_stays', {n}) :
 +               t('onboarding.preview_click_out');
    }
  
    // Whether this setup is worked out by an AI, so the words can say so.
-@@ -706,7 +706,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -821,7 +781,7 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (this.busy_) {
        return;
      }
--    this.busy_ = 'One moment…';
+-    this.busy_ = tr('Секунду…', 'One moment…');
 +    this.busy_ = t('onboarding.busy_one_moment');
      const {isDefault} = await this.handler_.setDefaultBrowser();
      this.busy_ = '';
      if (isDefault) {
-@@ -726,9 +726,11 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -841,12 +801,11 @@ export class MeridianOnboardingElement extends CrLitElement {
    // ------------------------------------------------------------ the AI
  
    protected restartText_(): string {
--    return `Restart ${namesText(this.restartApps_)}, then ask ` +
--        `${this.restartApps_.length > 1 ? 'them' : 'it'} to do something ` +
--        'in Meridian.';
+-    const many = this.restartApps_.length > 1;
+-    return tr(
+-        `Перезапустите ${namesText(this.restartApps_)} и попросите ` +
+-            `${many ? 'их' : 'его'} что-нибудь сделать в Meridian.`,
+-        `Restart ${namesText(this.restartApps_)}, then ask ` +
+-            `${many ? 'them' : 'it'} to do something in Meridian.`);
 +    return t('onboarding.restart_apps_text', {
 +      names: namesText(this.restartApps_),
 +      them: t(this.restartApps_.length > 1 ? 'onboarding.them' :
@@ -2383,21 +2531,26 @@ index 2c03a09999..b5509db19d 100644
    }
  
    // One Yes: everything found is connected, with control of the browser
-@@ -737,7 +739,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -855,7 +814,7 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (this.busy_) {
        return;
      }
--    this.busy_ = 'Connecting…';
+-    this.busy_ = tr('Подключаю…', 'Connecting…');
 +    this.busy_ = t('onboarding.busy_connecting');
      const failed: string[] = [];
      const restart: string[] = [];
      const why: string[] = [];
-@@ -769,8 +771,10 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -887,13 +846,10 @@ export class MeridianOnboardingElement extends CrLitElement {
      const real = failed.filter((_, i) => !/beta leaves/.test(why[i] || ''));
      if (real.length) {
        // Each with why: never a silent failure.
--      this.note_ = `${real.join(' and ')} can’t use Meridian yet (${
--          why.filter(w => !/beta leaves/.test(w)).join('; ')}). The list below has a button to try again.`;
+-      const reasons = why.filter(w => !/beta leaves/.test(w)).join('; ');
+-      this.note_ = tr(
+-          `${namesText(real)} пока не ${real.length > 1 ? 'могут' : 'может'} ` +
+-              `работать с Meridian (${reasons}). В списке ниже есть кнопка, ` +
+-              'чтобы попробовать ещё раз.',
+-          `${namesText(real)} can’t use Meridian yet (${reasons}). The list ` +
+-              'below has a button to try again.');
 +      this.note_ = t('onboarding.cant_use_yet', {
 +        names: real.join(` ${t('shared.and')} `),
 +        why: why.filter(w => !/beta leaves/.test(w)).join('; '),
@@ -2405,37 +2558,45 @@ index 2c03a09999..b5509db19d 100644
      }
      this.aiYes_ = true;
      this.steps_ = this.tourSteps_();
-@@ -790,12 +794,11 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -913,16 +869,11 @@ export class MeridianOnboardingElement extends CrLitElement {
      const {ok, error} =
          await this.handler_.runAiSetup('claude-code', 'login');
      if (!ok) {
--      this.signInNote_ = error || 'Terminal didn’t open.';
+-      this.signInNote_ =
+-          error || tr('Терминал не открылся.', 'Terminal didn’t open.');
 +      this.signInNote_ = error || t('onboarding.terminal_didnt_open');
        return;
      }
--    this.busy_ = 'Waiting for you to sign in…';
--    this.signInNote_ = 'Finish signing in in the Terminal window that just ' +
--        'opened. This continues by itself when you’re done.';
+-    this.busy_ = tr('Жду, пока вы войдёте…', 'Waiting for you to sign in…');
+-    this.signInNote_ = tr(
+-        'Закончите вход в только что открывшемся окне Терминала. Дальше ' +
+-            'всё продолжится само.',
+-        'Finish signing in in the Terminal window that just opened. This ' +
+-            'continues by itself when you’re done.');
 +    this.busy_ = t('onboarding.busy_waiting_sign_in');
 +    this.signInNote_ = t('onboarding.finish_sign_in');
      this.waitForSignIn_(() => {
        this.busy_ = '';
        this.signInNote_ = '';
-@@ -838,8 +841,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -965,11 +916,7 @@ export class MeridianOnboardingElement extends CrLitElement {
        if (Date.now() - start > 5 * 60_000) {
          this.stopSignInPoll_();
          this.busy_ = '';
--        this.signInNote_ = 'Not signed in yet. Try again, or finish later ' +
--            'from the list at the end.';
+-        this.signInNote_ = tr(
+-            'Вход ещё не выполнен. Попробуйте ещё раз или закончите позже ' +
+-                'из списка в конце.',
+-            'Not signed in yet. Try again, or finish later from the list ' +
+-                'at the end.');
 +        this.signInNote_ = t('onboarding.not_signed_in_yet');
          this.checkNote_ = this.signInNote_;
        }
      };
-@@ -881,14 +883,14 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1011,16 +958,14 @@ export class MeridianOnboardingElement extends CrLitElement {
          const {ok, output} = await this.handler_.connectAgentCli(
              id === 'claude-code' ? 'claude' : id);
          if (!ok) {
--          this.checkNote_ = `${check.name} wasn’t connected: ${output}`;
+-          this.checkNote_ = tr(`${check.name} не подключился: ${output}`,
+-                               `${check.name} wasn’t connected: ${output}`);
 +          this.checkNote_ = `${check.name} ${t('onboarding.wasnt_connected')}: ${output}`;
          }
          break;
@@ -2443,64 +2604,81 @@ index 2c03a09999..b5509db19d 100644
        case 'restart-desktop':
        case 'open-desktop': {
          this.checkNote_ = check.fix === 'restart-desktop' ?
--            'Restarting Claude…' : 'Opening Claude…';
+-            tr('Перезапускаю Claude…', 'Restarting Claude…') :
+-            tr('Открываю Claude…', 'Opening Claude…');
 +            t('onboarding.restarting_claude') : t('onboarding.opening_claude');
          const {ok, message} = check.fix === 'restart-desktop' ?
              await this.handler_.restartClaudeDesktop() :
              await this.handler_.openInClaude('');
-@@ -902,12 +904,12 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1034,15 +979,12 @@ export class MeridianOnboardingElement extends CrLitElement {
          const {ok, error} = await this.handler_.runAiSetup(
              'claude-code', check.fix === 'update' ? 'install' : 'login');
          if (!ok) {
--          this.checkNote_ = error || 'Terminal didn’t open.';
+-          this.checkNote_ =
+-              error || tr('Терминал не открылся.', 'Terminal didn’t open.');
 +          this.checkNote_ = error || t('onboarding.terminal_didnt_open');
            break;
          }
          this.checkNote_ = check.fix === 'update' ?
--            'Updating Claude Code in Terminal…' :
--            'Finish signing in in the Terminal window that just opened.';
+-            tr('Обновляю Claude Code в Терминале…',
+-               'Updating Claude Code in Terminal…') :
+-            tr('Закончите вход в только что открывшемся окне Терминала.',
+-               'Finish signing in in the Terminal window that just opened.');
 +            t('onboarding.updating_code') :
 +            t('onboarding.finish_sign_in');
          this.waitForSignIn_(() => {
            this.checkNote_ = '';
            this.runChecks_();
-@@ -932,7 +934,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1067,7 +1009,7 @@ export class MeridianOnboardingElement extends CrLitElement {
  
    protected async onRestartGoClick_() {
      this.confirmRestart_ = false;
--    this.restartNote_ = 'Restarting Claude…';
+-    this.restartNote_ = tr('Перезапускаю Claude…', 'Restarting Claude…');
 +    this.restartNote_ = t('onboarding.restarting_claude');
      const {message} = await this.handler_.restartClaudeDesktop();
      this.restartNote_ = message;
    }
-@@ -943,7 +945,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1078,7 +1020,7 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (this.busy_) {
        return;
      }
--    this.busy_ = 'Restarting Claude…';
+-    this.busy_ = tr('Перезапускаю Claude…', 'Restarting Claude…');
 +    this.busy_ = t('onboarding.restarting_claude');
      this.restartNote_ = '';
      const {ok, message} = await this.handler_.openInClaude('');
      this.busy_ = '';
-@@ -966,7 +968,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1101,7 +1043,7 @@ export class MeridianOnboardingElement extends CrLitElement {
    protected onUndoSetupClick_() {
      this.handler_.undoSetup();
      this.canUndo_ = false;
--    this.note_ = 'Back to how it was.';
+-    this.note_ = tr('Всё вернулось как было.', 'Back to how it was.');
 +    this.note_ = t('onboarding.back_to_how_it_was');
    }
  
    // Meridian's Passwords, where Import passwords takes the browser's file.
-@@ -1007,7 +1009,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1142,7 +1084,7 @@ export class MeridianOnboardingElement extends CrLitElement {
        this.confirmLogins_ = true;
        return;
      }
--    this.busy_ = 'Moving in…';
+-    this.busy_ = tr('Переезжаю…', 'Moving in…');
 +    this.busy_ = t('onboarding.busy_moving');
-     const {ok} = await this.handler_.importArc(this.source_);
+     // What this move says, from scratch: moving in again (Back, then Bring
+     // everything) says it once, not twice.
+     const notes: string[] = [];
+@@ -1152,11 +1094,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+     // Pinned tabs that aren't web pages (chrome:, file:, javascript: links)
+     // can't be pinned here: said, with how many.
+     if (ok && skippedPinned) {
+-      notes.push(tr(
+-          `${count(skippedPinned, 'pinnedTab')} не перенеслись: это ссылки ` +
+-              'chrome:, file: или javascript:, а не веб-страницы.',
+-          `${count(skippedPinned, 'pinnedTab')} stayed behind: they’re ` +
+-              'chrome:, file: or javascript: links, not web pages.'));
++      notes.push(t('onboarding.skipped_pinned', {n: skippedPinned}));
+     }
      // The space bar says once what its icons are (sidebar.ts).
      if (ok && this.source_ === 'arc') {
-@@ -1021,20 +1023,24 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1170,32 +1108,33 @@ export class MeridianOnboardingElement extends CrLitElement {
        const {imported, passwords, cards, error} =
            await this.handler_.importArcLogins(this.source_);
        const more = [
@@ -2510,83 +2688,110 @@ index 2c03a09999..b5509db19d 100644
 +        cards ? t('onboarding.n_cards', {n: cards}) : '',
        ].filter(x => x);
        const name = this.sourceName_;
-       this.note_ = error === 'denied' ?
--          `Sign-ins weren’t brought over. You can try again from ${this.importPath_()}.` :
-+          t('onboarding.logins_denied', {where: this.importPath_()}) :
+       const path = this.importPath_();
+       notes.push(
+           error === 'denied' ?
+-              tr(`Входы на сайты не перенеслись. Можно попробовать ещё раз: ${path}.`,
+-                 `Sign-ins weren’t brought over. You can try again from ${path}.`) :
++              t('onboarding.logins_denied', {where: path}) :
            error === 'app-bound' ?
--          `${name} locks its sign-ins to itself, so no other browser can read them: sign in to your sites once more${more.length ? ` (${more.join(', ')} came over)` : ''}.${passwords ? '' : ` For its passwords, use Export passwords in ${name}’s password manager settings, then import that file here.`}` :
-+          t('onboarding.logins_app_bound', {
-+            name,
-+            came: more.length ? t('onboarding.came_over', {what: more.join(', ')}) : '',
-+            passwords: passwords ? '' : t('onboarding.logins_app_bound_passwords', {name}),
-+          }) :
+-              tr(`${name} держит входы на сайты только для себя, другой браузер не может их прочитать: войдите на сайты ещё раз${more.length ? ` (перенеслось: ${more.join(', ')})` : ''}.${passwords ? '' : ` Чтобы перенести пароли, выберите «Экспорт паролей» в настройках паролей ${name}, а потом импортируйте этот файл здесь.`}`,
+-                 `${name} locks its sign-ins to itself, so no other browser can read them: sign in to your sites once more${more.length ? ` (${more.join(', ')} came over)` : ''}.${passwords ? '' : ` For its passwords, use Export passwords in ${name}’s password manager settings, then import that file here.`}`) :
++              t('onboarding.logins_app_bound', {
++                name,
++                came: more.length ?
++                    t('onboarding.came_over', {what: more.join(', ')}) :
++                    '',
++                passwords: passwords ? '' :
++                    t('onboarding.logins_app_bound_passwords', {name}),
++              }) :
+           error === 'decrypt' ?
+-              tr(`Входы на сайты не перенеслись: ключ «${name} Safe Storage» не подходит к данным ${name} (он мог смениться). Откройте ${name} один раз и попробуйте ещё раз: ${path}.`,
+-                 `Sign-ins weren’t brought over: the “${name} Safe Storage” key doesn’t open ${name}’s data (it may have changed). Open ${name} once, then try again from ${path}.`) :
++              t('onboarding.logins_decrypt', {name, where: path}) :
            error === 'busy' ?
--          `Sign-ins weren’t brought over: ${name} is open. Close every ${name} window, then try again from ${this.importPath_()}.` :
--          error ? `${name}’s sign-ins couldn’t be read.` :
--                  `You’re still signed in to your sites (${
--                      [count(imported, 'sign-in'), ...more].join(
--                          ', ')} brought over).`;
-+          t('onboarding.logins_busy', {name, where: this.importPath_()}) :
+-              tr(`Входы на сайты не перенеслись: ${name} открыт. Закройте все окна ${name} и попробуйте ещё раз: ${path}.`,
+-                 `Sign-ins weren’t brought over: ${name} is open. Close every ${name} window, then try again from ${path}.`) :
+-          error ?
+-              tr(`Не получилось прочитать входы на сайты из ${name}.`,
+-                 `${name}’s sign-ins couldn’t be read.`) :
+-              tr(`Вы остались в аккаунтах на сайтах (перенеслось: ${
+-                     [count(imported, 'signIn'), ...more].join(', ')}).`,
+-                 `You’re still signed in to your sites (${
+-                     [count(imported, 'signIn'), ...more].join(
+-                         ', ')} brought over).`));
++              t('onboarding.logins_busy', {name, where: path}) :
 +          error ? t('onboarding.logins_read_failed', {name}) :
 +                  t('onboarding.still_signed_in', {
-+                    what: [t('onboarding.n_signins', {n: imported}), ...more].join(', '),
-+                  });
++                    what:
++                        [t('onboarding.n_signins', {n: imported}), ...more]
++                            .join(', '),
++                  }));
        this.passwordsFile_ = error === 'app-bound' && !passwords;
      }
      // History, permissions, sites' data and the rest: nothing to ask.
-@@ -1042,7 +1048,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1203,11 +1142,9 @@ export class MeridianOnboardingElement extends CrLitElement {
        const {result} = await this.handler_.importArcData(this.source_);
        window.dispatchEvent(new Event('meridian-icons-changed'));
        if (!result.error) {
--        this.note_ = [this.note_, 'Your history and the rest came too.']
+-        notes.push(tr('История и остальное тоже переехали.',
+-                      'Your history and the rest came too.'));
+-      }
+-      if (this.source_ === 'arc') {
+-        notes.push(arcBoostsNote(result, tr));
 +        this.note_ = [this.note_, t('onboarding.history_came_too')]
-                          .filter(x => x)
-                          .join(' ');
++                         .filter(x => x)
++                         .join(' ');
        }
-@@ -1051,9 +1057,9 @@ export class MeridianOnboardingElement extends CrLitElement {
+     }
+     // Yandex Browser keeps its passwords under a key of its own: nothing
+@@ -1228,11 +1165,9 @@ export class MeridianOnboardingElement extends CrLitElement {
    }
  
    private async suggest_() {
--    this.busy_ = 'One moment…';
+-    this.busy_ = tr('Секунду…', 'One moment…');
 +    this.busy_ = t('onboarding.busy_one_moment');
      this.thinking_ = true;
--    this.lines_ = this.useApps_ ? ['Looking at your apps…'] : [];
+-    this.lines_ =
+-        this.useApps_ ? [tr('Смотрю ваши приложения…', 'Looking at your apps…')] :
+-                        [];
 +    this.lines_ = this.useApps_ ? [t('onboarding.looking_at_apps')] : [];
      const [{proposal: local}] = await Promise.all([
        this.handler_.proposeSetup(
            this.useApps_, this.heroDone_ ? this.heroPersona_ : ''),
-@@ -1067,7 +1073,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1246,7 +1181,7 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (this.asksAi_()) {
        this.lines_ = [
          ...this.lines_,
--        `Asking ${this.aiName_()}…`,
+-        tr(`Спрашиваю ${this.aiName_()}…`, `Asking ${this.aiName_()}…`),
 +        t('onboarding.asking', {name: this.aiName_()}),
        ];
        const {proposal: tailored} =
            await this.handler_.tailorSetup(this.aiProvider_);
-@@ -1081,8 +1087,9 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1260,9 +1195,9 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (proposal.seenApps.length) {
        this.lines_ = [
          ...this.lines_,
--        `Found ${proposal.seenApps.slice(0, 4).join(', ')}${
--            proposal.seenApps.length > 4 ? '…' : ''}`,
+-        tr('Нашёл ', 'Found ') +
+-            `${proposal.seenApps.slice(0, 4).join(', ')}${
+-                proposal.seenApps.length > 4 ? '…' : ''}`,
 +        `${t('onboarding.found_apps', {
 +          apps: proposal.seenApps.slice(0, 4).join(', '),
 +        })}${proposal.seenApps.length > 4 ? '…' : ''}`,
        ];
      }
      await new Promise(r => setTimeout(r, 600));
-@@ -1105,7 +1112,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1285,7 +1220,7 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (!p) {
        return this.advance_();
      }
--    this.busy_ = 'Setting up…';
+-    this.busy_ = tr('Настраиваю…', 'Setting up…');
 +    this.busy_ = t('onboarding.busy_setting_up');
      const spaces: Space[] = p.spaces.filter((_, i) => this.pickedSpaces_[i]);
      const favorites: Item[] =
          p.favorites.filter((_, i) => this.pickedFavorites_[i]);
 diff --git a/chrome/browser/resources/webui_browser/meridian/settings.html.ts b/chrome/browser/resources/webui_browser/meridian/settings.html.ts
-index fe516deba0..efebbcc4d5 100644
+index f4bbaeac80..abcf06fa79 100644
 --- a/chrome/browser/resources/webui_browser/meridian/settings.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/settings.html.ts
 @@ -5,6 +5,7 @@
@@ -2594,10 +2799,10 @@ index fe516deba0..efebbcc4d5 100644
  
  import {agentLogo} from './agent_logos.js';
 +import {t} from './i18n.js';
- import {icon} from './icons.js';
+ import {googleG, icon} from './icons.js';
  import type {AccountGroup, MeridianSettingsElement} from './settings.js';
  import {isMac, keyText} from './keys.js';
-@@ -12,7 +13,7 @@ import {isMac, keyText} from './keys.js';
+@@ -14,7 +15,7 @@ import {onThisComputer, passwordsCount} from './passwords.js';
  export function getHtml(this: MeridianSettingsElement) {
    return html`<!--_html_template_start_-->
  <div id="overlay" @click="${this.onOverlayClick_}">
@@ -2606,7 +2811,7 @@ index fe516deba0..efebbcc4d5 100644
        @keydown="${this.onPanelKeydown_}">
      <header id="toolbar">
        <div class="title">${this.sectionLabel_}</div>
-@@ -23,26 +24,26 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -25,11 +26,11 @@ export function getHtml(this: MeridianSettingsElement) {
          </button>
          <button class="tab ${this.section_ === 'general' ? 'on' : ''}"
              data-id="general" role="tab" @click="${this.onTabClick_}">
@@ -2617,6 +2822,10 @@ index fe516deba0..efebbcc4d5 100644
              data-id="profiles" role="tab" @click="${this.onTabClick_}">
 -          ${icon('users', 22)}<span>Profiles</span>
 +          ${icon('users', 22)}<span>${t('settings.tab_profiles')}</span>
+         </button>
+         <button class="tab ${this.section_ === 'passwords' ? 'on' : ''}"
+             data-id="passwords" role="tab" @click="${this.onTabClick_}">
+@@ -37,18 +38,18 @@ export function getHtml(this: MeridianSettingsElement) {
          </button>
          <button class="tab ${this.section_ === 'ai' ? 'on' : ''}"
              data-id="ai" role="tab" @click="${this.onTabClick_}">
@@ -2639,7 +2848,7 @@ index fe516deba0..efebbcc4d5 100644
            @click="${this.onCloseClick_}">${icon('x', 16)}</button>
      </header>
      <div id="body">
-@@ -54,58 +55,52 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -60,58 +61,52 @@ export function getHtml(this: MeridianSettingsElement) {
                  .since="${this.settings_.memberSince}" .spaces="${this.spaces_}"
                  @member-rename="${this.onMemberRename_}">
              </meridian-member-card>
@@ -2714,7 +2923,7 @@ index fe516deba0..efebbcc4d5 100644
                      </div>
                    </div>
                    ${this.arcExtensions_.map(x => html`
-@@ -114,16 +109,16 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -120,16 +115,16 @@ export function getHtml(this: MeridianSettingsElement) {
                          <div class="row-label">${x.name}</div>
                        </div>
                        ${x.installed ? html`
@@ -2735,7 +2944,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                </div>
              </div>
-@@ -132,100 +127,95 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -138,89 +133,85 @@ export function getHtml(this: MeridianSettingsElement) {
        ${this.settings_ && this.section_ === 'general' ? html`
          <section id="general">
            <div class="group">
@@ -2847,6 +3056,9 @@ index fe516deba0..efebbcc4d5 100644
 -                    @click="${this.onBrowserSettingsClick_}">Change…</button>
 +                    @click="${this.onBrowserSettingsClick_}">${t('settings.change_ellipsis')}</button>
                </div>
+               <div class="row">
+                 <div class="row-text">
+@@ -239,13 +230,12 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -2863,7 +3075,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <select id="archiveAfter" @change="${this.onArchiveChange_}">
                    ${this.archiveChoices_.map(c => html`
-@@ -236,11 +226,8 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -256,11 +246,8 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -2877,7 +3089,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <select id="sleepAfter" @change="${this.onSleepChange_}">
                    ${this.sleepChoices_.map(c => html`
-@@ -253,7 +240,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -273,7 +260,7 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -2886,7 +3098,7 @@ index fe516deba0..efebbcc4d5 100644
              <div class="card">
                <div class="row">
                  <div class="row-text">
-@@ -263,60 +250,58 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -283,60 +270,58 @@ export function getHtml(this: MeridianSettingsElement) {
                  ${this.updateReady_() ? html`
                    <button id="restartUpdate" class="btn primary"
                        @click="${this.onRestartUpdateClick_}">
@@ -2960,7 +3172,7 @@ index fe516deba0..efebbcc4d5 100644
                  ${icon('chevronRight', 14)}
                </button>
              </div>
-@@ -328,24 +313,22 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -348,24 +333,22 @@ export function getHtml(this: MeridianSettingsElement) {
            <div class="hero">
              <div class="hero-ic">${icon('link', 22)}</div>
              <div>
@@ -2991,7 +3203,7 @@ index fe516deba0..efebbcc4d5 100644
                    <input class="text rule-pattern" .value="${r.pattern}"
                        data-index="${r.index}" spellcheck="false"
                        placeholder="github.com or notion.so/acme/*"
-@@ -353,58 +336,54 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -373,58 +356,54 @@ export function getHtml(this: MeridianSettingsElement) {
                    <span class="rule-arrow">${icon('arrowRight', 14)}</span>
                    <select class="rule-target" data-index="${r.index}"
                        @change="${this.onRuleTargetChange_}">
@@ -3065,7 +3277,7 @@ index fe516deba0..efebbcc4d5 100644
                      @input="${this.onTryInput_}">
                  <span id="tryResult" class="muted">${this.tryResult_}</span>
                </div>
-@@ -417,37 +396,31 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -437,37 +416,31 @@ export function getHtml(this: MeridianSettingsElement) {
            <div class="hero">
              <div class="hero-ic">${icon('sparkles', 22)}</div>
              <div>
@@ -3111,7 +3323,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <select class="select" id="askWith"
                      @change="${this.onAskWithChange_}">
-@@ -460,7 +433,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -480,7 +453,7 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -3120,7 +3332,7 @@ index fe516deba0..efebbcc4d5 100644
              <div class="card" id="aiRows">
                ${this.claudeRow_ && this.hasAiKey_ ? html`
                  <div class="row radio ${this.claudeRow_.on ? 'on' : ''}"
-@@ -471,7 +444,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -491,7 +464,7 @@ export function getHtml(this: MeridianSettingsElement) {
                        <span class="tag ${this.claudeRow_.statusKind}">
                          ${this.claudeRow_.status}</span>
                        ${this.claudeRow_.on ? html`
@@ -3129,7 +3341,7 @@ index fe516deba0..efebbcc4d5 100644
                      <div class="row-desc">${this.claudeRow_.desc}</div>
                    </div>
                  </div>` : ''}
-@@ -485,7 +458,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -505,7 +478,7 @@ export function getHtml(this: MeridianSettingsElement) {
                      <div class="row-label">${it.row.label}
                        <span class="tag ${it.row.statusKind}">${it.row.status}</span>
                        ${it.row.on ? html`
@@ -3138,7 +3350,7 @@ index fe516deba0..efebbcc4d5 100644
                      <div class="row-desc">${it.row.desc}</div>
                    </div>
                    ${it.row.hasModels ? html`
-@@ -508,7 +481,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -528,7 +501,7 @@ export function getHtml(this: MeridianSettingsElement) {
                    <div class="row-text">
                      <div class="row-label">${it.group.short}
                        <span class="tag">Workbench</span></div>
@@ -3147,7 +3359,7 @@ index fe516deba0..efebbcc4d5 100644
                    </div>
                  </div>` : ''}
                  ${[it.group].filter((g): g is AccountGroup => !!g).map(g => html`
-@@ -526,17 +499,17 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -546,17 +519,17 @@ export function getHtml(this: MeridianSettingsElement) {
                  @click="${this.onSignInAccountClick_}">${g.single.actionLabel}
              </button>` : ''}
            ${g.single.connectable ? html`${g.single.connected ? html`
@@ -3169,7 +3381,7 @@ index fe516deba0..efebbcc4d5 100644
          </div>` : html`
          <div class="sub-title">${g.short}</div>
          ${g.chips.map(c => html`
-@@ -545,11 +518,11 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -565,11 +538,11 @@ export function getHtml(this: MeridianSettingsElement) {
                ${c.renaming ? html`
                  <input class="text sub-name-input" .value="${c.label}"
                      data-vendor="${c.vendor}" data-id="${c.id}"
@@ -3183,7 +3395,7 @@ index fe516deba0..efebbcc4d5 100644
                      data-id="${c.id}" @click="${this.onAccountClick_}">${c.label}</button>`}
                <div class="row-desc">${c.where}</div>
              </div>
-@@ -562,29 +535,29 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -582,29 +555,29 @@ export function getHtml(this: MeridianSettingsElement) {
                    @click="${this.onSignInAccountClick_}">${c.actionLabel}
                </button>` : ''}
              ${c.connectable ? html`${c.connected ? html`
@@ -3221,7 +3433,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>` : ''}
              </span>
            </div>`)}
-@@ -592,29 +565,28 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -612,29 +585,28 @@ export function getHtml(this: MeridianSettingsElement) {
            <div class="row sub-add-row">
              <button class="sub-add" data-vendor="${g.vendor}"
                  id="addAccount-${g.vendor}" @click="${this.onAddAccountClick_}">
@@ -3258,7 +3470,7 @@ index fe516deba0..efebbcc4d5 100644
                    @change="${this.onSpaceAccountChange_}">
                  ${g.choices.map(c => html`
                    <option value="${c.value}" ?selected="${c.value === s.chosen}">
-@@ -622,9 +594,9 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -642,9 +614,9 @@ export function getHtml(this: MeridianSettingsElement) {
                </select>
              </label>`)}
            <label class="acc-space main">
@@ -3270,7 +3482,7 @@ index fe516deba0..efebbcc4d5 100644
                  @change="${this.onMainAccountChange_}">
                ${g.choices.map(c => html`
                  <option value="${c.value}" ?selected="${c.value === g.main}">
-@@ -636,17 +608,13 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -656,8 +628,7 @@ export function getHtml(this: MeridianSettingsElement) {
                ${!this.aiRows_.length && !this.hasAiKey_ ? html`
                  <div class="row" id="aiNone">
                    <div class="row-text">
@@ -3279,19 +3491,8 @@ index fe516deba0..efebbcc4d5 100644
 +                    <div class="row-desc">${t('settings.no_ai_yet')}</div>
                    </div>
                  </div>` : ''}
-               <div class="row">
-                 <div class="row-text">
--                  <div class="row-label">Add another agent</div>
--                  <div class="row-desc">Copilot, Codex, Cursor, OpenCode, Pi,
--                    Qwen Code, Amp, Goose, Droid. The ones on this computer are
--                    already above. They use your own account in that app and
--                    follow that company’s rules.</div>
-+                  <div class="row-label">${t('settings.add_another_agent')}</div>
-+                  <div class="row-desc">${t('settings.add_another_agent_desc')}</div>
-                 </div>
-                 <label class="switch"><input type="checkbox" id="otherAgents"
-                     .checked="${this.otherAgents_}"
-@@ -658,7 +626,7 @@ export function getHtml(this: MeridianSettingsElement) {
+             </div>
+@@ -666,7 +637,7 @@ export function getHtml(this: MeridianSettingsElement) {
            </div>
            ${this.moreRows_.length ? html`
              <details class="group more-ai" id="moreAi">
@@ -3300,7 +3501,7 @@ index fe516deba0..efebbcc4d5 100644
                  <span class="more-names">${this.moreRows_.map(r => r.label)
                      .join(' · ')}</span></summary>
                <div class="more-grid">
-@@ -669,27 +637,27 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -677,27 +648,27 @@ export function getHtml(this: MeridianSettingsElement) {
                      ${r.action ? html`
                        <button class="btn small" data-id="${r.id}"
                            data-action="${r.action}"
@@ -3336,7 +3537,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>` : ''}
                ${this.keyRows_.map(k => html`
                  <div class="row">
-@@ -697,27 +665,25 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -705,27 +676,25 @@ export function getHtml(this: MeridianSettingsElement) {
                      <div class="row-label">${k.vendor}</div>
                      <div class="row-desc">${k.desc}</div>
                    </div>
@@ -3371,7 +3572,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                </div>
                <div class="row">
-@@ -728,25 +694,23 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -736,27 +705,23 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <input id="customKey" class="text grow" type="password"
@@ -3389,45 +3590,6 @@ index fe516deba0..efebbcc4d5 100644
 +                t('settings.key_message')}</p>
            </div>
            <div class="group">
--            <h2>AI features</h2>
-+            <h2>${t('settings.ai_features')}</h2>
-             <div class="card">
-               <div class="row">
-                 <div class="row-text">
--                  <div class="row-label">Tidy Today</div>
--                  <div class="row-desc">Your AI suggests folders and shorter
--                    titles for your Today tabs (Tidy on the Today line). You
--                    see a preview and choose what to apply.</div>
-+                  <div class="row-label">${t('settings.tidy_today')}</div>
-+                  <div class="row-desc">${t('settings.tidy_today_desc')}</div>
-                 </div>
-                 <label class="switch"><input type="checkbox" id="aiTidy"
-                     .checked="${this.settings_.aiTidy}"
-@@ -754,12 +718,8 @@ export function getHtml(this: MeridianSettingsElement) {
-               </div>
-               <div class="row">
-                 <div class="row-text">
--                  <div class="row-label">Link previews</div>
--                  <div class="row-desc">Hold ${keyText('⇧')} over a link to see a short
--                    summary of the page. Meridian loads the public page in the
--                    background without your cookies or logins and sends its
--                    text to your AI. Links to this computer or your local
--                    network are skipped. Never in private windows.</div>
-+                  <div class="row-label">${t('settings.link_previews')}</div>
-+                  <div class="row-desc">${t('settings.link_previews_desc', {key: keyText('⇧')})}</div>
-                 </div>
-                 <label class="switch"><input type="checkbox" id="aiLinkPreview"
-                     .checked="${this.settings_.aiLinkPreview}"
-@@ -767,20 +727,16 @@ export function getHtml(this: MeridianSettingsElement) {
-               </div>
-             </div>
-             <p class="note" id="aiFeaturesNote">${this.aiLabel_ ?
--                `These use ${this.aiLabel_}, as Ask does. Page text and tab titles are sent as untrusted content.` :
--                'Install Claude Code or connect an AI above to use these.'}</p>
-+                t('settings.ai_features_note', {name: this.aiLabel_}) :
-+                t('settings.ai_features_none')}</p>
-           </div>
-           <div class="group">
              <h2>Mission Control</h2>
              <div class="card">
                <div class="row">
@@ -3443,7 +3605,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="missionNotify"
                      .checked="${this.settings_.missionNotify}"
-@@ -790,89 +746,82 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -766,89 +731,82 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -3553,7 +3715,7 @@ index fe516deba0..efebbcc4d5 100644
                      </div>
                      <label class="switch"><input type="checkbox"
                          data-space="${s.id}"
-@@ -880,14 +829,12 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -856,14 +814,12 @@ export function getHtml(this: MeridianSettingsElement) {
                          @change="${this.onAgentSpaceChange_}"><span></span></label>
                    </div>`)}
                  ${!this.settings_.agentSpaceIds.length ? html`
@@ -3571,7 +3733,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="allowJs"
                      .checked="${this.settings_.agentAllowJs}"
-@@ -895,26 +842,24 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -871,26 +827,24 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -3603,22 +3765,8 @@ index fe516deba0..efebbcc4d5 100644
                        data-site="${site}" @click="${this.onUploadSiteRemoveClick_}">
                      ${icon('trash', 15)}</button>
                  </div>`)}
-@@ -925,11 +870,8 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -901,11 +855,8 @@ export function getHtml(this: MeridianSettingsElement) {
              <div class="card">
-               <div class="row">
-                 <div class="row-text">
--                  <div class="row-label">Studio</div>
--                  <div class="row-desc">Change a site by talking to Claude:
--                    the chat next to the page, Remix and the designer's
--                    tools. It opens from the switch at the top of the
--                    Workbench.</div>
-+                  <div class="row-label">${t('settings.studio')}</div>
-+                  <div class="row-desc">${t('settings.studio_desc')}</div>
-                 </div>
-                 <label class="switch"><input type="checkbox"
-                     id="studioEnabled"
-@@ -939,11 +881,8 @@ export function getHtml(this: MeridianSettingsElement) {
-               </div>
                <div class="row">
                  <div class="row-text">
 -                  <div class="row-label">Show recent projects</div>
@@ -3631,8 +3779,8 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <label class="switch"><input type="checkbox"
                      id="workbenchRecentProjects"
-@@ -953,11 +892,8 @@ export function getHtml(this: MeridianSettingsElement) {
-               </div>
+@@ -976,11 +927,8 @@ export function getHtml(this: MeridianSettingsElement) {
+               ` : ''}
                <div class="row">
                  <div class="row-text">
 -                  <div class="row-label">Files agents may read without asking</div>
@@ -3645,7 +3793,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                </div>
                ${this.settings_.secretFileOptouts.map(o => html`
-@@ -965,25 +901,24 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -988,25 +936,24 @@ export function getHtml(this: MeridianSettingsElement) {
                    <div class="row-text">
                      <div class="row-label">${o.path}</div>
                      <div class="row-desc" title="${o.project}">
@@ -3676,7 +3824,7 @@ index fe516deba0..efebbcc4d5 100644
              <div class="card">
                ${this.connectRows_().map(cli => html`
                  <div class="row connect-row ${cli.found ? '' : 'off'}"
-@@ -998,13 +933,13 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1021,13 +968,13 @@ export function getHtml(this: MeridianSettingsElement) {
                            ''}</div>
                      <div class="row-desc connect-desc">${cli.desc}</div>
                      ${cli.needsCli ? html`
@@ -3694,7 +3842,7 @@ index fe516deba0..efebbcc4d5 100644
                        <div class="row-desc mono">${cli.details}</div>
                      </details>
                      ${cli.accounts.length ? html`
-@@ -1018,42 +953,46 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1041,42 +988,46 @@ export function getHtml(this: MeridianSettingsElement) {
                                <button class="link" data-id="${cli.id}"
                                    data-account="${a.id}"
                                    @click="${this.onConnectAccountClick_}">
@@ -3749,7 +3897,7 @@ index fe516deba0..efebbcc4d5 100644
                </p>` : ''}
            </div>
          </section>` : ''}
-@@ -1066,30 +1005,34 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1089,30 +1040,34 @@ export function getHtml(this: MeridianSettingsElement) {
                  <div class="card who-offer">
                    <div class="row">
                      <div class="row-text">
@@ -3794,7 +3942,7 @@ index fe516deba0..efebbcc4d5 100644
              <div class="card">
                ${this.profileRows_.map(p => html`
                  <div class="row profile" data-id="${p.id}">
-@@ -1097,13 +1040,16 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1120,13 +1075,16 @@ export function getHtml(this: MeridianSettingsElement) {
                      <div class="row-label">${p.name}</div>
                      <div class="row-desc">${p.usage}</div>
                    </div>
@@ -3814,7 +3962,7 @@ index fe516deba0..efebbcc4d5 100644
                        ?disabled="${!p.canDelete}"
                        @click="${this.onProfileDeleteClick_}">
                      ${icon('trash', 15)}</button>
-@@ -1111,26 +1057,22 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1134,12 +1092,10 @@ export function getHtml(this: MeridianSettingsElement) {
                <div class="row">
                  <button id="newProfile" class="btn"
                      @click="${this.onNewProfileClick_}">
@@ -3829,6 +3977,7 @@ index fe516deba0..efebbcc4d5 100644
            </div>
          </section>` : ''}
  
+@@ -1199,14 +1155,12 @@ export function getHtml(this: MeridianSettingsElement) {
        ${this.settings_ && this.section_ === 'advanced' ? html`
          <section id="advanced">
            <div class="group">
@@ -3846,7 +3995,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="adblock"
                      .checked="${this.settings_.adblock}"
-@@ -1138,9 +1080,10 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1214,9 +1168,10 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -3860,7 +4009,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <label class="switch"><input type="checkbox"
                      id="hideCookieBanners"
-@@ -1149,9 +1092,10 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1225,9 +1180,10 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -3874,7 +4023,7 @@ index fe516deba0..efebbcc4d5 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="cleanLinks"
                      .checked="${this.settings_.cleanLinks}"
-@@ -1160,43 +1104,47 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1236,43 +1192,47 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -3938,7 +4087,7 @@ index fe516deba0..efebbcc4d5 100644
                </div>
              </div>
            </div>
-@@ -1205,42 +1153,43 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1281,42 +1241,43 @@ export function getHtml(this: MeridianSettingsElement) {
      ${this.connecting_ ? html`
        <div class="confirm">
          <div class="confirm-card">
@@ -4000,7 +4149,7 @@ index fe516deba0..efebbcc4d5 100644
            </div>
          </div>
        </div>` : ''}
-@@ -1249,15 +1198,15 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1325,15 +1286,15 @@ export function getHtml(this: MeridianSettingsElement) {
          <div class="confirm-card">
            <h3>${this.profileEdit_.title}</h3>
            <input id="profileName" class="text" spellcheck="false"
@@ -4019,7 +4168,7 @@ index fe516deba0..efebbcc4d5 100644
            </div>
          </div>
        </div>` : ''}
-@@ -1268,7 +1217,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1344,7 +1305,7 @@ export function getHtml(this: MeridianSettingsElement) {
            <p>${this.profileConfirm_.text}</p>
            <div class="confirm-actions">
              <button class="btn" @click="${this.onProfileCancelClick_}">
@@ -4028,7 +4177,7 @@ index fe516deba0..efebbcc4d5 100644
              <button id="profileConfirm" class="btn danger"
                  @click="${this.onProfileConfirmClick_}">
                ${this.profileConfirm_.button}</button>
-@@ -1278,13 +1227,13 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1354,13 +1315,13 @@ export function getHtml(this: MeridianSettingsElement) {
      ${this.confirmClear_ ? html`
        <div class="confirm">
          <div class="confirm-card">
@@ -4047,35 +4196,37 @@ index fe516deba0..efebbcc4d5 100644
          </div>
        </div>` : ''}
 diff --git a/chrome/browser/resources/webui_browser/meridian/settings.ts b/chrome/browser/resources/webui_browser/meridian/settings.ts
-index b9ce6c4311..f7146b7dbc 100644
+index 70c655127f..838dc4855c 100644
 --- a/chrome/browser/resources/webui_browser/meridian/settings.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/settings.ts
 @@ -14,6 +14,7 @@ import {backupFileName, backupOf, parseBackup, pickBackupFile, restoreBackup, sa
- import type {AgentCli, AiProvider, AllowedAi, ArcExtension, Atc, Settings, SidebarHandlerInterface, Space, UpdateState} from '../sidebar.mojom-webui.js';
+ import type {AgentCli, AiProvider, AllowedAi, ArcExtension, Atc, SavedPassword, Settings, SidebarHandlerInterface, Space, UpdateState} from '../sidebar.mojom-webui.js';
  
- import {arcDataSummary} from './arc_summary.js';
+ import {arcBoostsNote, arcDataSummary} from './arc_summary.js';
 +import {t} from './i18n.js';
  import './member_card.js';
  import {getCss} from './settings.css.js';
  import {getHtml} from './settings.html.js';
-@@ -30,11 +31,11 @@ const RESTART_TO_USE =
+@@ -32,12 +33,12 @@ const RESTART_TO_USE =
  
  const SECTION_LABELS: Record<SectionId, string> = {
    member: '',
 -  general: 'General',
 -  profiles: 'Profiles',
+-  passwords: tr('Пароли', 'Passwords'),
 -  ai: 'AI',
 -  links: 'Links',
 -  advanced: 'Advanced',
 +  general: 'settings.tab_general',
 +  profiles: 'settings.tab_profiles',
++  passwords: 'settings.tab_passwords',
 +  ai: 'settings.tab_ai',
 +  links: 'settings.tab_links',
 +  advanced: 'settings.tab_advanced',
  };
  
  // Settings > Profiles: a row per profile.
-@@ -62,6 +63,9 @@ interface ProfileConfirm {
+@@ -65,6 +66,9 @@ interface ProfileConfirm {
  
  export interface Choice {
    value: string;
@@ -4085,7 +4236,7 @@ index b9ce6c4311..f7146b7dbc 100644
    label: string;
  }
  
-@@ -248,18 +252,18 @@ function hostOf(url: string): string {
+@@ -251,18 +255,18 @@ function hostOf(url: string): string {
  }
  
  const ARCHIVE_CHOICES: Choice[] = [
@@ -4113,7 +4264,7 @@ index b9ce6c4311..f7146b7dbc 100644
  ];
  
  export class MeridianSettingsElement extends CrLitElement {
-@@ -298,6 +302,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -304,6 +308,7 @@ export class MeridianSettingsElement extends CrLitElement {
        targets_: {state: true, type: Array},
        archiveChoices_: {state: true, type: Array},
        archiveValue_: {state: true, type: String},
@@ -4121,7 +4272,7 @@ index b9ce6c4311..f7146b7dbc 100644
        noRules_: {state: true, type: Boolean},
        clis_: {state: true, type: Array},
        desktopNeedsRestart_: {state: true, type: Boolean},
-@@ -362,7 +367,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -373,7 +378,7 @@ export class MeridianSettingsElement extends CrLitElement {
    protected accessor targets_: Choice[] = [];
    protected accessor archiveChoices_: Choice[] = ARCHIVE_CHOICES;
    protected accessor archiveValue_: string = '12';
@@ -4130,7 +4281,7 @@ index b9ce6c4311..f7146b7dbc 100644
    protected accessor noRules_: boolean = true;
    // Settings > AI.
    protected accessor clis_: AgentCli[] = [];
-@@ -499,19 +504,16 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -574,19 +579,16 @@ export class MeridianSettingsElement extends CrLitElement {
      }
      switch (u.status) {
        case UpdateStatus.kChecking:
@@ -4156,7 +4307,7 @@ index b9ce6c4311..f7146b7dbc 100644
        case UpdateStatus.kFailed:
          return u.error;
        default:
-@@ -555,8 +557,9 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -630,8 +632,9 @@ export class MeridianSettingsElement extends CrLitElement {
        return {
          id: p.id,
          name: p.name,
@@ -4168,7 +4319,7 @@ index b9ce6c4311..f7146b7dbc 100644
          canDelete: p.id !== '' && used.length === 0,
        };
      });
-@@ -571,12 +574,13 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -646,12 +649,13 @@ export class MeridianSettingsElement extends CrLitElement {
  
    protected studioPersonaName_(): string {
      const names: Record<string, string> = {
@@ -4187,7 +4338,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    // «Кто вы?» on its own: the pick is kept and opens Studio or the Workbench.
-@@ -593,13 +597,15 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -668,13 +672,15 @@ export class MeridianSettingsElement extends CrLitElement {
    }
  
    protected onNewProfileClick_() {
@@ -4205,7 +4356,7 @@ index b9ce6c4311..f7146b7dbc 100644
      }
    }
  
-@@ -609,10 +615,9 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -684,10 +690,9 @@ export class MeridianSettingsElement extends CrLitElement {
        this.profileConfirm_ = {
          id: row.id,
          kind: 'clear',
@@ -4219,7 +4370,7 @@ index b9ce6c4311..f7146b7dbc 100644
        };
      }
    }
-@@ -623,9 +628,9 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -698,9 +703,9 @@ export class MeridianSettingsElement extends CrLitElement {
        this.profileConfirm_ = {
          id: row.id,
          kind: 'delete',
@@ -4232,7 +4383,7 @@ index b9ce6c4311..f7146b7dbc 100644
        };
      }
    }
-@@ -753,36 +758,37 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -827,36 +832,37 @@ export class MeridianSettingsElement extends CrLitElement {
        return null;
      }
      const nameOf = (id: string) =>
@@ -4280,7 +4431,7 @@ index b9ce6c4311..f7146b7dbc 100644
        }
        const key = `${vendorId}/${a.id}`;
        return {
-@@ -815,7 +821,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -889,7 +895,7 @@ export class MeridianSettingsElement extends CrLitElement {
        main,
        perSpace: many ? this.spaces_.map(s => ({
          id: s.id,
@@ -4289,7 +4440,7 @@ index b9ce6c4311..f7146b7dbc 100644
          chosen: this.accounts_?.spaces[s.id]?.[vendorId] || main,
        })) : [],
        choices: many ? vendor.accounts.map(a => ({value: a.id, label: a.label})) :
-@@ -833,20 +839,26 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -907,20 +913,26 @@ export class MeridianSettingsElement extends CrLitElement {
      if (!many.length) {
        return '';
      }
@@ -4321,7 +4472,7 @@ index b9ce6c4311..f7146b7dbc 100644
          }
        }
      }
-@@ -854,9 +866,10 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -928,9 +940,10 @@ export class MeridianSettingsElement extends CrLitElement {
        return '';
      }
      const list = pairs.length > 1 ?
@@ -4335,7 +4486,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    private stopSetupPoll_() {
-@@ -868,7 +881,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -942,7 +955,7 @@ export class MeridianSettingsElement extends CrLitElement {
  
    private aiRow_(p: AiProvider, chosen: string): AiRow {
      const installed = p.installed;
@@ -4344,7 +4495,7 @@ index b9ce6c4311..f7146b7dbc 100644
      let statusKind = 'ok';
      let action = '';
      let actionLabel = '';
-@@ -877,50 +890,53 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -951,50 +964,53 @@ export class MeridianSettingsElement extends CrLitElement {
        status = p.unavailable;
        statusKind = '';
      } else if (!installed && p.canStart) {
@@ -4415,7 +4566,7 @@ index b9ce6c4311..f7146b7dbc 100644
      return {
        id: p.id,
        label: p.label,
-@@ -944,11 +960,16 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1018,11 +1034,16 @@ export class MeridianSettingsElement extends CrLitElement {
    override willUpdate(changed: PropertyValues<this>) {
      super.willUpdate(changed);
      this.memberLabel_ = (this.settings_?.memberName ||
@@ -4432,9 +4583,9 @@ index b9ce6c4311..f7146b7dbc 100644
 +    this.sleepChoices_ =
 +        SLEEP_CHOICES.map(c => ({...c, label: c.key ? t(c.key) : c.label}));
      const chosen = this.settings_?.aiProvider || '';
-     this.otherAgents_ = !!this.settings_?.aiOtherAgents;
      this.autoOn_ = chosen === '';
-@@ -968,7 +989,7 @@ export class MeridianSettingsElement extends CrLitElement {
+     // Only what's on this computer or connected; the rest is folded under
+@@ -1041,7 +1062,7 @@ export class MeridianSettingsElement extends CrLitElement {
      this.aiRows_ = this.aiRows_.map(r => {
        const g = r.accounts;
        const chips = g ? (g.single ? [g.single] : g.chips) : [];
@@ -4443,7 +4594,7 @@ index b9ce6c4311..f7146b7dbc 100644
            chips.every(c => !c.stateLabel)) {
          return r;
        }
-@@ -977,15 +998,16 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1050,15 +1071,16 @@ export class MeridianSettingsElement extends CrLitElement {
        const out = chips.filter(c => c.action === 'signin').length;
        const signed = chips.filter(c => c.stateKind === 'ok').length;
        if (!out) {
@@ -4464,7 +4615,7 @@ index b9ce6c4311..f7146b7dbc 100644
          statusKind: 'warn',
          // The Sign in is on the account that needs it.
          action: '',
-@@ -1010,8 +1032,9 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1083,8 +1105,9 @@ export class MeridianSettingsElement extends CrLitElement {
      ];
      this.hint_ = this.hintText_();
      this.askChoices_ = [
@@ -4476,7 +4627,7 @@ index b9ce6c4311..f7146b7dbc 100644
        ...this.aiRows_.filter(r => !r.disabled)
            .map(r => ({value: r.id, label: r.label})),
      ];
-@@ -1020,16 +1043,18 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1093,16 +1116,18 @@ export class MeridianSettingsElement extends CrLitElement {
              .map(p => ({
                     id: p.id,
                     vendor: p.id === 'custom' ?
@@ -4500,7 +4651,7 @@ index b9ce6c4311..f7146b7dbc 100644
        statusKind: this.hasAiKey_ ? 'ok' : '',
        on: chosen === 'api',
        disabled: !this.hasAiKey_,
-@@ -1049,8 +1074,8 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1122,8 +1147,8 @@ export class MeridianSettingsElement extends CrLitElement {
      this.noRules_ = rules.length === 0;
      this.archiveValue_ = `${this.settings_?.archiveAfterHours ?? 12}`;
      this.targets_ = [
@@ -4511,7 +4662,7 @@ index b9ce6c4311..f7146b7dbc 100644
        ...this.spaces_.map(s => ({
                              value: `space:${s.id}`,
                              label: `${s.icon ? s.icon + ' ' : ''}${s.name}`,
-@@ -1068,27 +1093,26 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1141,30 +1166,27 @@ export class MeridianSettingsElement extends CrLitElement {
  
    // macOS asks before Meridian may read Arc's key; the row says so.
    protected async onImportArcPasswordsClick_() {
@@ -4528,11 +4679,15 @@ index b9ce6c4311..f7146b7dbc 100644
 +    ].filter(x => x).join(` ${t('settings.and')} `);
      this.arcPasswordsNote_ = error === 'denied' ?
 -        'Not brought over: Meridian wasn’t allowed to read Arc’s key.' :
+-        error === 'decrypt' ?
+-        'Not brought over: the “Arc Safe Storage” key doesn’t open Arc’s ' +
+-            'passwords (it may have changed). Open Arc once, then try again.' :
 -        error === 'no-data' ? 'Arc has no saved passwords.' :
 -        error ? 'Arc’s passwords couldn’t be read.' :
 -        brought ? `${brought} brought over.` :
 -                  'They’re all here already.';
 +        t('settings.arc_denied') :
++        error === 'decrypt' ? t('settings.arc_decrypt') :
 +        error === 'no-data' ? t('settings.arc_no_passwords') :
 +        error ? t('settings.arc_read_failed') :
 +        brought ? t('settings.brought_over', {what: brought}) :
@@ -4544,14 +4699,13 @@ index b9ce6c4311..f7146b7dbc 100644
 +    this.arcDataNote_ = t('settings.bringing_it');
      const {result} = await this.handler_.importArcData('arc');
      window.dispatchEvent(new Event('meridian-icons-changed'));
--    this.arcDataNote_ = result.error ? 'Arc has nothing more to bring.' :
--                                       arcDataSummary(result);
-+    this.arcDataNote_ = result.error ?
-+        t('settings.arc_nothing_more') : arcDataSummary(result);
+     this.arcDataNote_ =
+-        (result.error ? 'Arc has nothing more to bring.' :
++        (result.error ? t('settings.arc_nothing_more') :
+                         arcDataSummary(result)) +
+         ' ' + arcBoostsNote(result);
    }
- 
-   protected onMemberRename_(e: CustomEvent<string>) {
-@@ -1230,35 +1254,36 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1310,35 +1332,36 @@ export class MeridianSettingsElement extends CrLitElement {
          c.state === 'connected';
      const needsRestart = c.id === 'claude-desktop' && connected &&
          this.desktopNeedsRestart_;
@@ -4598,7 +4752,7 @@ index b9ce6c4311..f7146b7dbc 100644
        ].filter(x => x).join(', ');
        desc = desc.charAt(0).toUpperCase() + desc.slice(1) + '.';
      }
-@@ -1306,18 +1331,18 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1386,18 +1409,18 @@ export class MeridianSettingsElement extends CrLitElement {
      const id = el.dataset['id'] || '';
      const name = this.clis_.find(c => c.id === id)?.name || id;
      this.connectMenu_ = '';
@@ -4623,7 +4777,7 @@ index b9ce6c4311..f7146b7dbc 100644
      await this.loadClis_();
    }
  
-@@ -1326,12 +1351,13 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1406,12 +1429,13 @@ export class MeridianSettingsElement extends CrLitElement {
      const id = el.dataset['id'] || '';
      const account = el.dataset['account'] || '';
      const name = this.clis_.find(c => c.id === id)?.name || id;
@@ -4640,7 +4794,7 @@ index b9ce6c4311..f7146b7dbc 100644
      await this.loadAccounts_();
      await this.loadClis_();
    }
-@@ -1358,10 +1384,12 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1438,10 +1462,12 @@ export class MeridianSettingsElement extends CrLitElement {
      if (!cli) {
        return;
      }
@@ -4655,7 +4809,7 @@ index b9ce6c4311..f7146b7dbc 100644
        return;
      }
      // Connected means it works: no second stop in the settings.
-@@ -1370,8 +1398,9 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1450,8 +1476,9 @@ export class MeridianSettingsElement extends CrLitElement {
      }
      this.loadClis_();
      this.loadAccounts_();
@@ -4667,7 +4821,7 @@ index b9ce6c4311..f7146b7dbc 100644
      if (cli.id === 'claude-desktop') {
        // Claude Desktop reads its config only when it starts.
        this.connectResult_ =
-@@ -1392,7 +1421,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1472,7 +1499,7 @@ export class MeridianSettingsElement extends CrLitElement {
        input?.focus();
        return;
      }
@@ -4676,7 +4830,7 @@ index b9ce6c4311..f7146b7dbc 100644
      const {ok, provider, error} = await this.handler_.addAiKey(key);
      if (!ok) {
        this.keyMessage_ = error;
-@@ -1409,8 +1438,10 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1489,8 +1516,10 @@ export class MeridianSettingsElement extends CrLitElement {
          'Claude' :
          this.providers_.find(p => p.id === provider)?.label || provider;
      this.keyMessage_ =
@@ -4689,7 +4843,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    protected async onSaveCustomClick_() {
-@@ -1423,7 +1454,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1503,7 +1532,7 @@ export class MeridianSettingsElement extends CrLitElement {
        baseInput?.focus();
        return;
      }
@@ -4698,7 +4852,7 @@ index b9ce6c4311..f7146b7dbc 100644
      const {ok, error} =
          await this.handler_.addCustomAi(base, keyInput?.value.trim() || '');
      if (!ok) {
-@@ -1436,8 +1467,9 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1516,8 +1545,9 @@ export class MeridianSettingsElement extends CrLitElement {
      this.cloudModels_ = rest;
      this.save_({aiProvider: 'custom'});
      await this.loadProviders_(false);
@@ -4710,7 +4864,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    protected onCustomKeydown_(e: KeyboardEvent) {
-@@ -1458,7 +1490,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1538,7 +1568,7 @@ export class MeridianSettingsElement extends CrLitElement {
      if (this.settings_?.aiProvider === 'api') {
        this.save_({aiProvider: ''});
      }
@@ -4719,7 +4873,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    protected async onRemoveCloudKeyClick_(e: Event) {
-@@ -1473,7 +1505,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1553,7 +1583,7 @@ export class MeridianSettingsElement extends CrLitElement {
      const {[id]: _gone, ...rest} = this.cloudModels_;
      this.cloudModels_ = rest;
      await this.loadProviders_(false);
@@ -4728,7 +4882,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    protected onProviderClick_(e: Event) {
-@@ -1627,9 +1659,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1707,9 +1737,7 @@ export class MeridianSettingsElement extends CrLitElement {
      const label = this.accounts_?.vendors.find(v => v.id === vendor)
                        ?.accounts.find(x => x.id === id)?.label || '';
      this.accountMessage_ = ok ?
@@ -4739,7 +4893,7 @@ index b9ce6c4311..f7146b7dbc 100644
          error;
      if (!ok) {
        return;
-@@ -1647,7 +1677,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1727,7 +1755,7 @@ export class MeridianSettingsElement extends CrLitElement {
          clearInterval(this.accountsPoll_!);
          this.accountsPoll_ = null;
          if (a?.signedIn === 1) {
@@ -4748,7 +4902,7 @@ index b9ce6c4311..f7146b7dbc 100644
            this.loadProviders_(true);
            this.fire('meridian-ai-accounts-changed');
          }
-@@ -1663,12 +1693,12 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1743,12 +1771,12 @@ export class MeridianSettingsElement extends CrLitElement {
      const id = el.dataset['id'] || '';
      const label = this.accounts_?.vendors.find(v => v.id === vendor)
                        ?.accounts.find(x => x.id === id)?.label || vendor;
@@ -4765,7 +4919,7 @@ index b9ce6c4311..f7146b7dbc 100644
      await this.loadAccounts_();
      this.loadClis_();
    }
-@@ -1683,8 +1713,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1763,8 +1791,7 @@ export class MeridianSettingsElement extends CrLitElement {
          el.dataset['vendor'] || '', el.dataset['id'] || '');
      this.accountEdit_ = '';
      this.accountMenu_ = '';
@@ -4775,7 +4929,7 @@ index b9ce6c4311..f7146b7dbc 100644
      await this.loadAccounts_();
      this.fire('meridian-ai-accounts-changed');
    }
-@@ -1692,8 +1721,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1772,8 +1799,7 @@ export class MeridianSettingsElement extends CrLitElement {
    protected async onHintApplyClick_() {
      await this.handler_.answerAiAccountsHint('apply');
      await this.loadAccounts_();
@@ -4785,7 +4939,7 @@ index b9ce6c4311..f7146b7dbc 100644
      this.fire('meridian-ai-accounts-changed');
    }
  
-@@ -1755,7 +1783,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1826,7 +1852,7 @@ export class MeridianSettingsElement extends CrLitElement {
      // Installed but off: starts its server here, in the background.
      if (action === 'start') {
        button.disabled = true;
@@ -4794,7 +4948,7 @@ index b9ce6c4311..f7146b7dbc 100644
        const {ok, error} = await this.handler_.runAiSetup(id, 'start');
        button.disabled = false;
        if (!ok) {
-@@ -1765,21 +1793,21 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1836,21 +1862,21 @@ export class MeridianSettingsElement extends CrLitElement {
        await this.loadProviders_(true);
        const now = this.providers_.find(x => x.id === id);
        this.aiMessage_ = now?.installed ?
@@ -4822,7 +4976,7 @@ index b9ce6c4311..f7146b7dbc 100644
        }
        return;
      }
-@@ -1807,8 +1835,8 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1878,8 +1904,8 @@ export class MeridianSettingsElement extends CrLitElement {
        return;
      }
      this.aiMessage_ = setup.what === 'install' ?
@@ -4833,7 +4987,7 @@ index b9ce6c4311..f7146b7dbc 100644
      // Watch for the change for a few minutes.
      this.stopSetupPoll_();
      const start = Date.now();
-@@ -1881,8 +1909,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1953,8 +1979,7 @@ export class MeridianSettingsElement extends CrLitElement {
      const {state} = await this.handler_.getState();
      const spaces = state.spaces;
      saveBackup(backupOf(spaces), backupFileName(spaces));
@@ -4843,7 +4997,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    protected async onRestoreSpacesClick_() {
-@@ -1899,7 +1926,7 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -1971,7 +1996,7 @@ export class MeridianSettingsElement extends CrLitElement {
        return backup;
      }
      const ids = await restoreBackup(this.handler_, backup);
@@ -4852,7 +5006,7 @@ index b9ce6c4311..f7146b7dbc 100644
    }
  
    protected onImportArcClick_() {
-@@ -2007,11 +2034,14 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -2079,11 +2104,14 @@ export class MeridianSettingsElement extends CrLitElement {
      const {target, spaceId, pattern} =
          await this.handler_.testLinkRoute(this.settings_.atc, url);
      const space = this.spaces_.find(s => s.id === spaceId);
@@ -4873,7 +5027,7 @@ index b9ce6c4311..f7146b7dbc 100644
  }
  
 diff --git a/chrome/browser/resources/webui_browser/meridian/settings_index.ts b/chrome/browser/resources/webui_browser/meridian/settings_index.ts
-index d9f3d22860..81c32f1804 100644
+index defc02f17b..5e83b165c8 100644
 --- a/chrome/browser/resources/webui_browser/meridian/settings_index.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/settings_index.ts
 @@ -9,8 +9,10 @@
@@ -4904,7 +5058,7 @@ index d9f3d22860..81c32f1804 100644
    words,
    section: sectionId,
    find,
-@@ -46,91 +48,125 @@ const chromium = (id: string, name: string, page: string,
+@@ -46,91 +48,128 @@ const chromium = (id: string, name: string, page: string,
                    words: string[]): SettingsEntry => ({
    id: `set:chromium-${id}`,
    name,
@@ -4919,6 +5073,7 @@ index d9f3d22860..81c32f1804 100644
 +  ai: 'settings.tab_ai',
 +  general: 'settings.tab_general',
 +  profiles: 'settings.tab_profiles',
++  passwords: 'settings.tab_passwords',
 +  links: 'settings.tab_links',
 +  advanced: 'settings.tab_advanced',
 +  member: 'settings.get_started',
@@ -4936,6 +5091,8 @@ index d9f3d22860..81c32f1804 100644
 -  section('ai', 'AI', ['artificial intelligence', 'llm', 'models']),
 -  section('general', 'General', []),
 -  section('profiles', 'Profiles', ['accounts', 'work profile', 'personal']),
+-  section('passwords', 'Passwords',
+-          ['logins', 'saved passwords', 'пароли', 'export', 'google passwords']),
 -  section('links', 'Links', ['air traffic control', 'atc', 'link rules']),
 -  section('advanced', 'Advanced', []),
 -
@@ -4944,10 +5101,6 @@ index d9f3d22860..81c32f1804 100644
 -          'local model']),
 -  option('ai-keys', 'ai', 'AI', 'API Keys', 'API keys',
 -         ['anthropic key', 'openai key', 'token']),
--  option('ai-tidy', 'ai', 'AI', 'Tidy Today', 'Tidy Today',
--         ['group tabs', 'sort tabs']),
--  option('ai-previews', 'ai', 'AI', 'Link Previews', 'Link previews',
--         ['summaries', 'hover']),
 -  option('ai-notify', 'ai', 'AI', 'Agent Notifications',
 -         'Notify me when an agent', ['mission control', 'notify']),
 -  option('ai-access', 'ai', 'AI', 'What Agents May Do', 'What agents may do',
@@ -4971,6 +5124,8 @@ index d9f3d22860..81c32f1804 100644
 -         'Default browser', ['make default', 'open links']),
 -  option('search-engine', 'general', 'General', 'Search Engine',
 -         'Search engine', ['google', 'duckduckgo', 'bing', 'search']),
+-  option('designer-tools', 'general', 'General', 'Designer Tools',
+-         'Designer tools', ['toolkit', 'lens', 'measure', 'spacing', 'design']),
 -  option('archive-after', 'general', 'General', 'Archive Today Tabs After',
 -         'Archive Today tabs after', ['auto archive', 'close old tabs']),
 -  option('sleep-after', 'general', 'General', 'Put Tabs to Sleep After',
@@ -5006,6 +5161,9 @@ index d9f3d22860..81c32f1804 100644
 +  section('general', t('settings.tab_general'), ['основные']),
 +  section('profiles', t('settings.tab_profiles'),
 +          ['accounts', 'work profile', 'personal', 'профили']),
++  section('passwords', t('settings.tab_passwords'),
++          ['logins', 'saved passwords', 'пароли', 'export',
++           'google passwords']),
 +  section('links', t('settings.tab_links'),
 +          ['air traffic control', 'atc', 'link rules', 'ссылки']),
 +  section('advanced', t('settings.tab_advanced'), ['ещё']),
@@ -5015,10 +5173,6 @@ index d9f3d22860..81c32f1804 100644
 +     'local model', 'провайдер', 'модель']),
 +  o('ai-keys', 'ai', 'settings.idx_ai_keys', 'settings.api_keys',
 +    ['anthropic key', 'openai key', 'token', 'ключи']),
-+  o('ai-tidy', 'ai', 'settings.idx_ai_tidy', 'settings.tidy_today',
-+    ['group tabs', 'sort tabs', 'уборка']),
-+  o('ai-previews', 'ai', 'settings.idx_ai_previews', 'settings.link_previews',
-+    ['summaries', 'hover', 'превью']),
 +  o('ai-notify', 'ai', 'settings.idx_ai_notify', 'settings.notify_waiting',
 +    ['mission control', 'notify', 'уведомления', 'уведомлять']),
 +  o('ai-access', 'ai', 'settings.idx_ai_access', 'settings.what_agents_may_do',
@@ -5048,6 +5202,9 @@ index d9f3d22860..81c32f1804 100644
 +  o('search-engine', 'general', 'settings.idx_search_engine',
 +    'settings.search_engine',
 +    ['google', 'duckduckgo', 'bing', 'search', 'поисковик']),
++  o('designer-tools', 'general', 'settings.idx_designer_tools',
++    'settings.designer_tools',
++    ['toolkit', 'lens', 'measure', 'spacing', 'design', 'инструменты']),
 +  o('archive-after', 'general', 'settings.idx_archive_after',
 +    'settings.archive_after',
 +    ['auto archive', 'close old tabs', 'архив']),
@@ -5110,7 +5267,7 @@ index d9f3d22860..81c32f1804 100644
  
  export function settingsEntry(id: string): SettingsEntry|undefined {
 diff --git a/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts b/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
-index 1f3c71c102..d29d9b3f81 100644
+index 1687a58908..f0aa0da465 100644
 --- a/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
 @@ -5,6 +5,7 @@
@@ -5118,10 +5275,10 @@ index 1f3c71c102..d29d9b3f81 100644
  
  import {icon} from './icons.js';
 +import {t} from './i18n.js';
+ import {tr} from './improve_words.js';
+ import {libraryBoxIcon} from './library_util.js';
  import {downloadStatus} from './sidebar.js';
- import type {MeridianSidebarElement} from './sidebar.js';
- import {isMac, keyText} from './keys.js';
-@@ -78,15 +79,17 @@ export function getHtml(this: MeridianSidebarElement) {
+@@ -80,15 +81,17 @@ export function getHtml(this: MeridianSidebarElement) {
      <div class="divider">
        <span>Today</span>
        <button id="tidyToday" class="clear-today"
@@ -5144,7 +5301,7 @@ index 1f3c71c102..d29d9b3f81 100644
      </button>
      <div id="today">
        ${repeat(this.todayRows_(), r => r.key, r => html`${r.end ? html`
-@@ -129,7 +132,7 @@ ${this.ghost_ ? html`
+@@ -131,7 +134,7 @@ ${this.ghost_ ? html`
      <div class="divider"><span>Today</span></div>
      <div class="row new-tab">
        <span class="ic">${icon('plus', 16)}</span>
@@ -5153,7 +5310,7 @@ index 1f3c71c102..d29d9b3f81 100644
      </div>
      ${repeat(this.ghostToday_, t => t.id, t => html`
        <meridian-tab-row .tab="${t}" .host="${this}"></meridian-tab-row>`)}
-@@ -137,16 +140,17 @@ ${this.ghost_ ? html`
+@@ -139,16 +142,17 @@ ${this.ghost_ ? html`
  </div>
  ${this.updateReady_() ? html`
    <button id="updateBanner" class="update-banner"
@@ -5175,7 +5332,7 @@ index 1f3c71c102..d29d9b3f81 100644
          @click="${this.onPlayerClick_}">
        <img class="player-icon" src="${this.playerFavicon_}" width="16"
            height="16" alt="">
-@@ -157,20 +161,23 @@ ${this.nowPlaying_ ? html`
+@@ -159,20 +163,23 @@ ${this.nowPlaying_ ? html`
      </button>
      <div class="player-controls">
        ${this.nowPlaying_.canPrevious ? html`
@@ -5203,16 +5360,7 @@ index 1f3c71c102..d29d9b3f81 100644
              @click="${this.onPlayerActionClick_}">${icon('pip', 15)}</button>
        ` : ''}
      </div>
-@@ -179,7 +186,7 @@ ${this.nowPlaying_ ? html`
-   <!-- Arc's corner: the latest downloads. -->
-   <button id="downloadsButton"
-       class="icon-btn downloads ${this.downloadsOpen_ ? 'open' : ''}"
--      title="Downloads${keyText(' (⇧⌘J)')}" @click="${this.onDownloadsClick_}">
-+      title="${t('sidebar.downloads')}${keyText(' (⇧⌘J)')}" @click="${this.onDownloadsClick_}">
-     ${icon('download', 16)}
-     ${this.downloadsProgress_() !== null ? html`
-       <svg class="ring" viewBox="0 0 28 28">
-@@ -201,9 +208,9 @@ ${this.nowPlaying_ ? html`
+@@ -208,9 +215,9 @@ ${this.nowPlaying_ ? html`
      </button>` : ''}
    ${this.spacesHint_ && (this.state_?.spaces.length || 0) > 1 ? html`
      <div id="spacesHint" role="status">
@@ -5225,7 +5373,7 @@ index 1f3c71c102..d29d9b3f81 100644
            @click="${this.onSpacesHintCloseClick_}">${icon('x', 10)}</button>
      </div>` : ''}
    <div id="spaceDots">
-@@ -218,25 +225,25 @@ ${this.nowPlaying_ ? html`
+@@ -225,27 +232,27 @@ ${this.nowPlaying_ ? html`
        </button>`)}
    </div>
    <button id="addSpace" class="icon-btn ${this.plusOpen_ ? 'open' : ''}"
@@ -5238,7 +5386,9 @@ index 1f3c71c102..d29d9b3f81 100644
  </div>
 -<div id="downloads" role="dialog" aria-label="Downloads"
 +<div id="downloads" role="dialog" aria-label="${t('sidebar.downloads')}"
-     ?hidden="${!this.downloadsOpen_}">
+     ?hidden="${!this.downloadsOpen_}"
+     @mouseenter="${this.onDownloadsMouseenter_}"
+     @mouseleave="${this.onCornerMouseleave_}">
    <div class="dl-head">
 -    <span>Downloads</span>
 +    <span>${t('sidebar.downloads')}</span>
@@ -5256,7 +5406,7 @@ index 1f3c71c102..d29d9b3f81 100644
    ${repeat(this.downloads_, d => d.id, d => html`
      <div class="dl ${d.state}" data-id="${d.id}" title="${d.name}">
        <button class="dl-main" data-id="${d.id}" data-action="open"
-@@ -255,17 +262,19 @@ ${this.nowPlaying_ ? html`
+@@ -264,17 +271,19 @@ ${this.nowPlaying_ ? html`
        ${(d.state === 'dangerous' && d.danger !== 'scanning') ||
          d.state === 'insecure' ? html`
          <button class="dl-act" data-id="${d.id}" data-action="discard"
@@ -5281,7 +5431,7 @@ index 1f3c71c102..d29d9b3f81 100644
              @click="${this.onDownloadActionClick_}">
            ${icon('search', 14)}
 diff --git a/chrome/browser/resources/webui_browser/meridian/sidebar.ts b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
-index f884e8d580..91f74e8472 100644
+index 2c55b0ac57..fae7c1aec7 100644
 --- a/chrome/browser/resources/webui_browser/meridian/sidebar.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
 @@ -39,6 +39,7 @@ import type {CommandBarTab} from './command_bar.js';
@@ -5500,7 +5650,7 @@ index fbeee6a01b..8d12a9cde1 100644
    </div>
  </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/site_control.ts b/chrome/browser/resources/webui_browser/meridian/site_control.ts
-index 128f609704..050fb93d6a 100644
+index fb05d7d716..214d74c4af 100644
 --- a/chrome/browser/resources/webui_browser/meridian/site_control.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/site_control.ts
 @@ -14,6 +14,7 @@ import {browserProxyFactory} from '../sidebar.mojom-webui.js';
@@ -5624,10 +5774,10 @@ index 128f609704..050fb93d6a 100644
    protected async onTranslateClick_() {
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/en.ts b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
 new file mode 100644
-index 0000000000..4edc7f2bdb
+index 0000000000..ba323b6f98
 --- /dev/null
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
-@@ -0,0 +1,1422 @@
+@@ -0,0 +1,1441 @@
 +// Copyright 2026 The Meridian Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -5795,6 +5945,7 @@ index 0000000000..4edc7f2bdb
 +  'settings.title': 'Settings',
 +  'settings.tab_general': 'General',
 +  'settings.tab_profiles': 'Profiles',
++  'settings.tab_passwords': 'Passwords',
 +  'settings.tab_ai': 'AI',
 +  'settings.tab_links': 'Links',
 +  'settings.tab_advanced': 'Advanced',
@@ -6122,6 +6273,8 @@ index 0000000000..4edc7f2bdb
 +  'settings.idx_archive_after': 'Archive Today Tabs After',
 +  'settings.idx_sleep_after': 'Put Tabs to Sleep After',
 +  'settings.idx_updates': 'Updates',
++  'settings.idx_designer_tools': 'Designer Tools',
++  'settings.designer_tools': 'Designer tools',
 +  'settings.idx_link_rules': 'Link Rules',
 +  'settings.idx_other_links': 'Other Links Open In',
 +  'settings.idx_adblock': 'Block Ads and Trackers',
@@ -6222,6 +6375,9 @@ index 0000000000..4edc7f2bdb
 +  'settings.arc_denied':
 +      'Not brought over: Meridian wasn’t allowed to read Arc’s key.',
 +  'settings.arc_no_passwords': 'Arc has no saved passwords.',
++  'settings.arc_decrypt':
++      'Not brought over: the “Arc Safe Storage” key doesn’t open Arc’s ' +
++          'passwords (it may have changed). Open Arc once, then try again.',
 +  'settings.arc_read_failed': 'Arc’s passwords couldn’t be read.',
 +  'settings.arc_all_here': 'They’re all here already.',
 +  'settings.arc_nothing_more': 'Arc has nothing more to bring.',
@@ -6731,12 +6887,25 @@ index 0000000000..4edc7f2bdb
 +  'onboarding.came_over': ' ({what} came over)',
 +  'onboarding.logins_app_bound_passwords':
 +      ' For its passwords, use Export passwords in {name}’s password manager settings, then import that file here.',
++  'onboarding.logins_decrypt':
++      'Sign-ins weren’t brought over: the “{name} Safe Storage” key doesn’t ' +
++          'open {name}’s data (it may have changed). Open {name} once, then ' +
++          'try again from {where}.',
 +  'onboarding.logins_busy':
 +      'Sign-ins weren’t brought over: {name} is open. Close every {name} window, then try again from {where}.',
 +  'onboarding.logins_read_failed': '{name}’s sign-ins couldn’t be read.',
 +  'onboarding.still_signed_in':
 +      'You’re still signed in to your sites ({what} brought over).',
 +  'onboarding.history_came_too': 'Your history and the rest came too.',
++  'onboarding.yandex_passwords':
++      'Yandex Browser locks its passwords with a key of its own, so ' +
++          'Meridian can’t read them. If Yandex Browser can save them to a ' +
++          'file, you can import that file here.',
++  'onboarding.skipped_pinned':
++      {one: '{n} pinned tab stayed behind: it’s a chrome:, file: or ' +
++              'javascript: link, not a web page.',
++       other: '{n} pinned tabs stayed behind: they’re chrome:, file: or ' +
++              'javascript: links, not web pages.'},
 +  'onboarding.n_passwords':
 +      {one: '{n} password', other: '{n} passwords'},
 +  'onboarding.n_cards':
@@ -7052,10 +7221,10 @@ index 0000000000..4edc7f2bdb
 +};
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
 new file mode 100644
-index 0000000000..3f7fd7bad7
+index 0000000000..aa8d02fde7
 --- /dev/null
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
-@@ -0,0 +1,1463 @@
+@@ -0,0 +1,1486 @@
 +// Copyright 2026 The Meridian Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -7224,6 +7393,7 @@ index 0000000000..3f7fd7bad7
 +  'settings.title': 'Настройки',
 +  'settings.tab_general': 'Основные',
 +  'settings.tab_profiles': 'Профили',
++  'settings.tab_passwords': 'Пароли',
 +  'settings.tab_ai': 'ИИ',
 +  'settings.tab_links': 'Ссылки',
 +  'settings.tab_advanced': 'Ещё',
@@ -7551,6 +7721,8 @@ index 0000000000..3f7fd7bad7
 +  'settings.idx_archive_after': 'Убирать вкладки Today через',
 +  'settings.idx_sleep_after': 'Усыплять вкладки через',
 +  'settings.idx_updates': 'Обновления',
++  'settings.idx_designer_tools': 'Инструменты дизайнера',
++  'settings.designer_tools': 'Инструменты дизайнера',
 +  'settings.idx_link_rules': 'Правила ссылок',
 +  'settings.idx_other_links': 'Остальные ссылки открываются в',
 +  'settings.idx_adblock': 'Блокировать рекламу и трекеры',
@@ -7651,6 +7823,9 @@ index 0000000000..3f7fd7bad7
 +  'settings.arc_denied':
 +      'Не перенесено: Meridian не разрешили читать ключ Arc.',
 +  'settings.arc_no_passwords': 'В Arc нет сохранённых паролей.',
++  'settings.arc_decrypt':
++      'Не перенесено: ключ «Arc Safe Storage» не открывает пароли Arc ' +
++          '(возможно, он сменился). Откройте Arc один раз и попробуйте снова.',
 +  'settings.arc_read_failed': 'Пароли Arc не удалось прочитать.',
 +  'settings.arc_all_here': 'Они уже все здесь.',
 +  'settings.arc_nothing_more': 'В Arc больше нечего переносить.',
@@ -8189,12 +8364,29 @@ index 0000000000..3f7fd7bad7
 +  'onboarding.came_over': ' (перенесено: {what})',
 +  'onboarding.logins_app_bound_passwords':
 +      ' Пароли выгрузите сами: Export passwords в настройках менеджера паролей {name}, затем импортируйте файл здесь.',
++  'onboarding.logins_decrypt':
++      'Входы на сайты не перенеслись: ключ «{name} Safe Storage» не ' +
++          'подходит к данным {name} (он мог смениться). Откройте {name} ' +
++          'один раз и попробуйте ещё раз: {where}.',
 +  'onboarding.logins_busy':
 +      'Входы не перенесены: {name} открыт. Закройте все окна {name} и попробуйте снова из {where}.',
 +  'onboarding.logins_read_failed': 'Входы {name} не удалось прочитать.',
 +  'onboarding.still_signed_in':
 +      'Вы по-прежнему вошли на свои сайты (перенесено: {what}).',
 +  'onboarding.history_came_too': 'История и остальное тоже перенеслись.',
++  'onboarding.yandex_passwords':
++      'Яндекс Браузер закрывает пароли своим ключом, поэтому Meridian не ' +
++          'может их прочитать. Если Яндекс Браузер умеет сохранять их в ' +
++          'файл, этот файл можно импортировать здесь.',
++  'onboarding.skipped_pinned':
++      {one: '{n} закреплённая вкладка не перенеслась: это ссылка chrome:, ' +
++              'file: или javascript:, а не веб-страница.',
++       few: '{n} закреплённые вкладки не перенеслись: это ссылки chrome:, ' +
++              'file: или javascript:, а не веб-страницы.',
++       many: '{n} закреплённых вкладок не перенеслось: это ссылки chrome:, ' +
++              'file: или javascript:, а не веб-страницы.',
++       other: '{n} закреплённых вкладок не перенеслось: это ссылки chrome:, ' +
++              'file: или javascript:, а не веб-страницы.'},
 +  'onboarding.n_passwords':
 +      {one: '{n} пароль', few: '{n} пароля', many: '{n} паролей',
 +       other: '{n} паролей'},

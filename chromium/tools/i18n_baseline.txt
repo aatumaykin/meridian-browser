@@ -7,11 +7,17 @@ chrome/browser/resources/webui_browser/app.html.ts	title	$i18n{appMenuTooltip}
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} {…} Edit Move Delete
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} +URL +Folder {…} {…}
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	Edit Move Delete
+chrome/browser/resources/webui_browser/meridian/agent_asks.html.ts	text	Always allow saves: {…}
 chrome/browser/resources/webui_browser/meridian/command_bar.html.ts	text	{…} {…} !bang ↵
 chrome/browser/resources/webui_browser/meridian/library.html.ts	text	https://{…}/
+chrome/browser/resources/webui_browser/meridian/mission.html.ts	text	Allow for this session adds: {…}
+chrome/browser/resources/webui_browser/meridian/mission.html.ts	title	Show all subagents
 chrome/browser/resources/webui_browser/meridian/passwords.html.ts	text	{…} {…} {…} {…} {…} {…} {…} {…} {…} {…} passwords.google.com/options {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…}
 chrome/browser/resources/webui_browser/meridian/passwords.html.ts	text	Saved in Meridian {…}
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	github.com or notion.so/acme/*
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	https://api.example.com/v1
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	{…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} Designer tools Measure, check and capture any pag…
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	Only {…}. They don’t sync to Google
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	Только {…}: в Google и на другие
 chrome/browser/resources/webui_browser/meridian/try_claude.html.ts	text	{…} {…} {…} Enter {…} {…} . {…} {…} {…}
 chrome/browser/resources/webui_browser/tab_strip/tab_strip.html.ts	text	{…} $i18n{tooltipNewTab}

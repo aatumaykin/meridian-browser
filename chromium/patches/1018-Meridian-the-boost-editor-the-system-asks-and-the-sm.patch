@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Wed, 2 Dec 2026 08:50:16 +0300
-Subject: [PATCH 484/485] Meridian: the boost editor, the system asks and the
+Subject: [PATCH 529/533] Meridian: the boost editor, the system asks and the
  small sheets join the dictionaries (i18n part 4)
 
 Part 4, the last of the string work: the app menu and the open-in,
@@ -29,19 +29,19 @@ a prompt's words, not chrome. The dictionaries grew to their final
  .../meridian/boost_magic.html.ts              |  5 +-
  .../webui_browser/meridian/boost_magic.ts     |  5 +-
  .../webui_browser/meridian/mac_ask.html.ts    |  3 +-
- .../webui_browser/meridian/mac_ask.ts         | 63 ++++++++-------
+ .../webui_browser/meridian/mac_ask.ts         | 53 ++++++-------
  .../webui_browser/meridian/report.html.ts     | 34 ++++----
  .../webui_browser/meridian/report.ts          |  8 +-
  .../webui_browser/meridian/showcase.html.ts   | 15 ++--
- .../webui_browser/meridian/showcase.ts        | 26 +++----
+ .../webui_browser/meridian/showcase.ts        | 32 +++-----
  .../webui_browser/meridian/system_ask.ts      | 78 ++++++++-----------
  .../meridian/theme_editor.html.ts             | 22 +++---
  .../webui_browser/meridian/try_claude.html.ts | 33 ++++----
  .../meridian/update_sheet.html.ts             | 17 ++--
- 17 files changed, 249 insertions(+), 238 deletions(-)
+ 17 files changed, 235 insertions(+), 248 deletions(-)
 
 diff --git a/chrome/browser/resources/webui_browser/app.html.ts b/chrome/browser/resources/webui_browser/app.html.ts
-index 8cb9564b67..42f339af3f 100644
+index 4fafb6a283..609438d7a2 100644
 --- a/chrome/browser/resources/webui_browser/app.html.ts
 +++ b/chrome/browser/resources/webui_browser/app.html.ts
 @@ -6,6 +6,7 @@ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -110,9 +110,9 @@ index 8cb9564b67..42f339af3f 100644
        <button id="designerToolsButton" class="pill-btn"
            title="${tr('Инструменты дизайнера', 'Designer tools')}${
                keyText(' · ⇧⌘X')}"
-@@ -101,13 +104,15 @@ export function getHtml(this: WebuiBrowserAppElement) {
-           @click="${this.onDesignerToolsClick_}">
-         ${icon('lens', 15)}
+@@ -107,13 +110,15 @@ export function getHtml(this: WebuiBrowserAppElement) {
+           @click="${this.onPasswordKeyClick_}">
+         ${icon('key', 15)}
        </button>
 -      <button id="copyLinkButton" class="pill-btn" title="Copy Link${keyText(' (⇧⌘C)')}"
 +      <button id="copyLinkButton" class="pill-btn"
@@ -128,7 +128,7 @@ index 8cb9564b67..42f339af3f 100644
            @click="${this.onLocationIconClick_}">
          ${icon('sliders', 15)}
        </cr-button>
-@@ -227,7 +232,7 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -248,7 +253,7 @@ export function getHtml(this: WebuiBrowserAppElement) {
        <span class="mt-title">${this.missionToast_.title}</span>
        ${this.missionToast_.nodeId ? html`
          <button id="missionToastShow"
@@ -137,14 +137,14 @@ index 8cb9564b67..42f339af3f 100644
      </div>` : ''}
    <meridian-tidy id="tidy"
        @meridian-tidy-apply="${this.onMeridianTidyApply_}"></meridian-tidy>
-@@ -236,20 +241,22 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -257,21 +262,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
      <div class="split-button" id="littleOpen">
-       <button id="openInMeridian"
+       <button id="openInMeridian" class="${this.littlePressed_ === 'open' ? 'pressed' : ''}"
            title="${this.littleSpace_() ?
--              `Open in Meridian, in ${this.littleSpace_()!.name}` :
--              'Open in Meridian'}"
-+              t('app.open_in_meridian_in', {space: this.littleSpace_()!.name}) :
-+              t('app.open_in_meridian')}"
+-              `Open in Meridian, in ${this.littleSpace_()!.name} (⌘O)` :
+-              'Open in Meridian (⌘O)'}"
++              `${t('app.open_in_meridian_in', {space: this.littleSpace_()!.name})} (⌘O)` :
++              `${t('app.open_in_meridian')} (⌘O)`}"
            @click="${this.onOpenInMeridianClick_}">
          ${this.littleSpace_() ? html`
            ${this.littleSpace_()!.icon ? html`
@@ -156,16 +156,17 @@ index 8cb9564b67..42f339af3f 100644
 +          <span class="name">${
 +              t('app.open_in', {space: this.littleSpace_()!.name})}</span>` :
 +          html`<span class="name">${t('app.open_in_meridian')}</span>`}
+         <kbd class="key">⌘O</kbd>
        </button>
        ${this.littleSpaces_.length > 1 ? html`
-         <button id="littleSpace" class="more ${this.littleMenu_ ? 'open' : ''}"
--            aria-label="Open in another space" title="Open in another space"
+         <button id="littleSpace" class="more ${this.littleMenu_ ? 'open' : ''} ${this.littlePressed_ === 'pick' ? 'pressed' : ''}"
+-            aria-label="Open in another space" title="Open in another space (⌥⌘O)"
 +            aria-label="${t('app.open_in_another_space')}"
-+            title="${t('app.open_in_another_space')}"
++            title="${t('app.open_in_another_space')} (⌥⌘O)"
              aria-haspopup="menu" aria-expanded="${this.littleMenu_}"
              @click="${this.onLittleSpaceClick_}"
              @keydown="${this.onLittleSpaceKeydown_}">
-@@ -257,9 +264,9 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -279,9 +286,9 @@ export function getHtml(this: WebuiBrowserAppElement) {
          </button>` : ''}
      </div>
      ${this.littleMenu_ ? html`
@@ -177,7 +178,7 @@ index 8cb9564b67..42f339af3f 100644
          ${this.littleSpaces_.map(s => html`
            <button class="little-space" role="menuitem" data-space="${s.id}"
                aria-current="${s.id === this.littleSpaceId_}"
-@@ -273,10 +280,10 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -295,10 +302,10 @@ export function getHtml(this: WebuiBrowserAppElement) {
    </div>
    ${this.peekMenu_ ? html`
      <div id="peekSpaces" class="space-menu" role="menu"
@@ -190,7 +191,7 @@ index 8cb9564b67..42f339af3f 100644
        ${this.peekMenu_.spaces.map(s => html`
          <button class="little-space" role="menuitem" data-space="${s.id}"
              @click="${this.onPeekSpacePickClick_}">
-@@ -321,22 +328,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -343,22 +350,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
            @mouseleave="${this.onPreviewMouseleave_}">
          <div class="lp-head">
            <span class="lp-host">${this.preview_.host}</span>
@@ -674,31 +675,35 @@ index 47e579b769..9721ae7f04 100644
          this.reveal_();
        }
 diff --git a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
-index 7c1e12f57f..19aded58ed 100644
+index 3f4abbe1e6..487277d545 100644
 --- a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
-@@ -5,6 +5,7 @@
- import {html} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -6,6 +6,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
+ import {tr} from './improve_words.js';
  import type {MeridianMacAskElement} from './mac_ask.js';
 +import {t} from './i18n.js';
  
  export function getHtml(this: MeridianMacAskElement) {
    return html`<!--_html_template_start_-->
-@@ -15,7 +16,7 @@ export function getHtml(this: MeridianMacAskElement) {
+@@ -16,7 +17,7 @@ export function getHtml(this: MeridianMacAskElement) {
      <div class="title">${this.look_.title}</div>
      ${this.look_.text ? html`<p>${this.look_.text}</p>` : ''}
      ${this.look_.style === 'keychain' ? html`
--      <div class="field"><span>Password:</span><i>••••••••</i></div>` : ''}
+-      <div class="field"><span>${tr('Пароль:', 'Password:')}</span><i>••••••••</i></div>` : ''}
 +      <div class="field"><span>${t('mac_ask.password')}</span><i>••••••••</i></div>` : ''}
    </div>
    <div class="acts">
      ${this.look_.buttons.map(b => html`
 diff --git a/chrome/browser/resources/webui_browser/meridian/mac_ask.ts b/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
-index a6e003778c..8939b720fc 100644
+index 3b5ec63985..7866165af9 100644
 --- a/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
-@@ -13,6 +13,7 @@ import type {PropertyValues, TemplateResult} from '//resources/lit/v3_0/lit.roll
+@@ -10,10 +10,10 @@
+ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+ import type {PropertyValues, TemplateResult} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+-import {tr} from './improve_words.js';
  import {getCss} from './mac_ask.css.js';
  import {macAskGlyph} from './mac_ask_glyphs.js';
  import {getHtml} from './mac_ask.html.js';
@@ -706,7 +711,7 @@ index a6e003778c..8939b720fc 100644
  
  export interface MacAskLook {
    // 'alert': macOS's centered question; 'banner': a notification's;
-@@ -29,54 +30,52 @@ export interface MacAskLook {
+@@ -30,54 +30,52 @@ export interface MacAskLook {
  // What macOS shows for each kind. `app`: the browser whose keychain item it
  // is ("Chrome", "Arc").
  export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
@@ -778,45 +783,31 @@ index a6e003778c..8939b720fc 100644
        };
      // Meridian's own key (0.x to 1.x, sidebar_handler.cc): Always Allow,
      // or macOS asks at every start.
-@@ -84,22 +83,28 @@ export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
-       return {
-         style: 'keychain',
-         icon: 'key',
--        title: 'Meridian wants to use your confidential information stored ' +
--            'in “Meridian Safe Storage” in your keychain.',
--        text: 'To allow this, enter the “login” keychain password.',
--        buttons: ['Always Allow', 'Deny', 'Allow'],
--        press: 'Always Allow',
-+        title: t('mac_ask.safe_title'),
-+        text: t('mac_ask.keychain_text'),
-+        buttons: [
-+          t('mac_ask.always_allow'),
-+          t('mac_ask.deny'),
-+          t('mac_ask.allow'),
-+        ],
-+        press: t('mac_ask.always_allow'),
-       };
+@@ -86,19 +84,14 @@ export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
      case 'keychain':
-     default:
+     default: {
+       const item = kind === 'safe-storage' ? 'Meridian' : app;
+-      const always = tr('Всегда разрешать', 'Always Allow');
+-      const allow = tr('Разрешить', 'Allow');
++      const always = t('mac_ask.always_allow');
++      const allow = t('mac_ask.allow');
        return {
          style: 'keychain',
          icon: 'key',
--        title: `Meridian wants to use your confidential information stored ` +
--            `in “${app} Safe Storage” in your keychain.`,
--        text: 'To allow this, enter the “login” keychain password.',
--        buttons: ['Always Allow', 'Deny', 'Allow'],
--        press: 'Allow',
-+        title: t('mac_ask.keychain_title', {app}),
+-        title: tr(
+-            'Meridian хочет использовать конфиденциальную информацию, ' +
+-                `хранящуюся в «${item} Safe Storage» в связке ключей.`,
+-            'Meridian wants to use your confidential information stored ' +
+-                `in “${item} Safe Storage” in your keychain.`),
+-        text: tr('Чтобы разрешить это, введите пароль связки ключей «login».',
+-                 'To allow this, enter the “login” keychain password.'),
+-        buttons: [always, tr('Запретить', 'Deny'), allow],
++        title: t('mac_ask.keychain_title', {app: item}),
 +        text: t('mac_ask.keychain_text'),
-+        buttons: [
-+          t('mac_ask.always_allow'),
-+          t('mac_ask.deny'),
-+          t('mac_ask.allow'),
-+        ],
-+        press: t('mac_ask.allow'),
++        buttons: [always, t('mac_ask.deny'), allow],
+         press: kind === 'safe-storage' ? always : allow,
        };
-   }
- }
+     }
 diff --git a/chrome/browser/resources/webui_browser/meridian/report.html.ts b/chrome/browser/resources/webui_browser/meridian/report.html.ts
 index d883fe3747..24406c4037 100644
 --- a/chrome/browser/resources/webui_browser/meridian/report.html.ts
@@ -936,94 +927,113 @@ index d85199e501..2972a43b08 100644
    }
  
 diff --git a/chrome/browser/resources/webui_browser/meridian/showcase.html.ts b/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
-index 453c29c244..e5b609fa10 100644
+index b0232a1860..8d28cde69d 100644
 --- a/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
-@@ -5,6 +5,7 @@
+@@ -5,8 +5,8 @@
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {icon} from './icons.js';
 +import {t} from './i18n.js';
  import {claudeApp, keyText} from './keys.js';
- import {SHOWCASE} from './showcase.js';
+-import {tr} from './improve_words.js';
+ import {showcaseCards} from './showcase.js';
  import type {MeridianShowcaseElement} from './showcase.js';
-@@ -16,14 +17,14 @@ ${this.claude === 'missing' ? html`
+ 
+@@ -17,17 +17,14 @@ ${this.claude === 'missing' ? html`
      <button class="card" data-action="get-claude" id="getClaude"
          @click="${this.onOtherClick_}">
        <span class="ic">${icon('external', 17)}</span>
--      <b>Get ${claudeApp}</b>
--      <em>Free to download. Meridian sets it up for you.</em>
+-      <b>${tr(`Установить ${claudeApp.replace(' for ', ' для ')}`,
+-              `Get ${claudeApp}`)}</b>
+-      <em>${tr('Скачать бесплатно, Meridian всё настроит сам.',
+-               'Free to download. Meridian sets it up for you.')}</em>
 +      <b>${t('showcase.get_claude', {app: claudeApp})}</b>
 +      <em>${t('showcase.get_claude_sub')}</em>
      </button>
      <button class="card" data-action="ask" id="askInstead"
          @click="${this.onOtherClick_}">
        <span class="ic">${icon('sparkles', 17)}</span>
--      <b>Ask about this page</b>
--      <em>Meridian’s own helper, right here (${keyText('⌘J')}).</em>
+-      <b>${tr('Спросить об этой странице', 'Ask about this page')}</b>
+-      <em>${tr(`Помощник Meridian, прямо здесь (${keyText('⌘J')}).`,
+-               `Meridian’s own helper, right here (${keyText('⌘J')}).`)}</em>
 +      <b>${t('showcase.ask_instead')}</b>
 +      <em>${t('showcase.ask_instead_sub')} (${keyText('⌘J')}).</em>
      </button>
    </div>` : html`
    <div class="cards">
-@@ -31,13 +32,13 @@ ${this.claude === 'missing' ? html`
-       <div class="card ${c.id}" data-id="${c.id}" role="button" tabindex="0"
-           @click="${this.onCardClick_}" @keydown="${this.onCardKeydown_}">
-         <span class="ic">${icon(c.icon, 17)}</span>
--        <b>${c.title}</b>
-+        <b>${t(c.titleKey)}</b>
+@@ -38,7 +35,7 @@ ${this.claude === 'missing' ? html`
+         <b>${c.title}</b>
          ${c.id === 'moodboard' ? html`
            <input class="topic" .value="${this.topic_}"
--              aria-label="What to look for" spellcheck="false"
+-              aria-label="${tr('Что искать', 'What to look for')}" spellcheck="false"
 +              aria-label="${t('showcase.topic_label')}" spellcheck="false"
                @click="${this.onTopicClick_}" @keydown="${this.onTopicKeydown_}"
                @input="${this.onTopicInput_}">` : html`
--          <em>${c.text}</em>`}
-+          <em>${t(c.textKey)}</em>`}
-       </div>`)}
-   </div>`}
- <!--_html_template_end_-->`;
+           <em>${c.text}</em>`}
 diff --git a/chrome/browser/resources/webui_browser/meridian/showcase.ts b/chrome/browser/resources/webui_browser/meridian/showcase.ts
-index 464fb4b81a..abd9717e98 100644
+index 7251e6599b..b6363351af 100644
 --- a/chrome/browser/resources/webui_browser/meridian/showcase.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/showcase.ts
-@@ -21,23 +21,23 @@ export type ShowcaseId = 'restyle'|'moodboard'|'critique'|'tidy'|'guide';
+@@ -14,7 +14,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+ import {browserProxyFactory} from '../sidebar.mojom-webui.js';
+ 
+ import type {IconName} from './icons.js';
+-import {tr} from './improve_words.js';
++import {t} from './i18n.js';
+ import {getCss} from './showcase.css.js';
+ import {getHtml} from './showcase.html.js';
+ 
+@@ -22,6 +22,7 @@ export type ShowcaseId = 'restyle'|'moodboard'|'critique'|'tidy'|'guide';
  
  export interface ShowcaseCard {
    id: ShowcaseId;
--  title: string;
--  text: string;
-+  // i18n keys of the card's title and text (strings/en.ts).
-+  titleKey: string;
-+  textKey: string;
++  // The card's title and text, in the browser's language (strings/en.ts).
+   title: string;
+   text: string;
    icon: IconName;
+@@ -31,31 +32,22 @@ export interface ShowcaseCard {
+ export function showcaseCards(): ShowcaseCard[] {
+   return [
+     {id: 'restyle',
+-     title: tr('Дать сайту новый вид', 'Give this site a new look'),
+-     text: tr('Claude переоформит страницу прямо на глазах. Одно слово, и ' +
+-                  'всё вернётся как было.',
+-              'Claude restyles the page live. One word puts it back.'),
++     title: t('showcase.restyle_title'),
++     text: t('showcase.restyle_text'),
+      icon: 'palette'},
+     {id: 'moodboard',
+-     title: tr('Найти тренды дизайна на Pinterest',
+-               'Find design trends on Pinterest'),
+-     text: tr('Шесть примеров в новой папке Moodboard.',
+-              'Six references, pinned in a new Moodboard folder.'),
++     title: t('showcase.moodboard_title'),
++     text: t('showcase.moodboard_text'),
+      icon: 'grid'},
+     {id: 'critique',
+-     title: tr('Разобрать страницу как опытный дизайнер',
+-               'Critique this page like a senior designer'),
+-     text: tr('Пять конкретных советов, на странице ничего не меняется.',
+-              'Five concrete suggestions, nothing changed.'),
++     title: t('showcase.critique_title'),
++     text: t('showcase.critique_text'),
+      icon: 'eye'},
+-    {id: 'tidy', title: tr('Разобрать мои вкладки', 'Tidy my tabs'),
+-     text: tr('Сначала план. Ничего не сдвинется, пока вы не скажете «да».',
+-              'A plan first. Nothing moves until you say yes.'),
+-     icon: 'wand'},
++    {id: 'tidy', title: t('showcase.tidy_title'),
++     text: t('showcase.tidy_text'), icon: 'wand'},
+     {id: 'guide',
+-     title: tr('Что ещё умеет Meridian?', 'What else can Meridian do?'),
+-     text: tr('Короткий рассказ и три вещи, которые можно попробовать сейчас.',
+-              'A quick tour, and three things to try now.'),
++     title: t('showcase.guide_title'),
++     text: t('showcase.guide_text'),
+      icon: 'sparkles'},
+   ];
  }
- 
- export const SHOWCASE: ShowcaseCard[] = [
--  {id: 'restyle', title: 'Give this site a new look',
--   text: 'Claude restyles the page live. One word puts it back.',
--   icon: 'palette'},
--  {id: 'moodboard', title: 'Find design trends on Pinterest',
--   text: 'Six references, pinned in a new Moodboard folder.', icon: 'grid'},
--  {id: 'critique', title: 'Critique this page like a senior designer',
--   text: 'Five concrete suggestions, nothing changed.', icon: 'eye'},
--  {id: 'tidy', title: 'Tidy my tabs',
--   text: 'A plan first. Nothing moves until you say yes.', icon: 'wand'},
--  {id: 'guide', title: 'What else can Meridian do?',
--   text: 'A quick tour, and three things to try now.', icon: 'sparkles'},
-+  {id: 'restyle', titleKey: 'showcase.restyle_title',
-+   textKey: 'showcase.restyle_text', icon: 'palette'},
-+  {id: 'moodboard', titleKey: 'showcase.moodboard_title',
-+   textKey: 'showcase.moodboard_text', icon: 'grid'},
-+  {id: 'critique', titleKey: 'showcase.critique_title',
-+   textKey: 'showcase.critique_text', icon: 'eye'},
-+  {id: 'tidy', titleKey: 'showcase.tidy_title',
-+   textKey: 'showcase.tidy_text', icon: 'wand'},
-+  {id: 'guide', titleKey: 'showcase.guide_title',
-+   textKey: 'showcase.guide_text', icon: 'sparkles'},
- ];
- 
- export const DEFAULT_TOPIC = 'UI design trends 2026';
 diff --git a/chrome/browser/resources/webui_browser/meridian/system_ask.ts b/chrome/browser/resources/webui_browser/meridian/system_ask.ts
 index 2233efe0d8..ad7cfc9b34 100644
 --- a/chrome/browser/resources/webui_browser/meridian/system_ask.ts

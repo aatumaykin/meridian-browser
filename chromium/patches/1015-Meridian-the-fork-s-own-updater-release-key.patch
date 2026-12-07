@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Tue, 1 Dec 2026 08:56:20 +0300
-Subject: [PATCH 481/485] Meridian: the fork's own updater release key
+Subject: [PATCH 526/533] Meridian: the fork's own updater release key
 
 kReleaseKey now carries this fork's Ed25519 public half (the private key
 lives in the macOS Keychain, service "Meridian Release Key"). Upstream's
@@ -16,7 +16,7 @@ updater takes releases from this chain.
  1 file changed, 12 insertions(+), 3 deletions(-)
 
 diff --git a/chrome/browser/meridian/update_check.h b/chrome/browser/meridian/update_check.h
-index 947fd7c5dc..0626791472 100644
+index f3313f07e7..500cf982e1 100644
 --- a/chrome/browser/meridian/update_check.h
 +++ b/chrome/browser/meridian/update_check.h
 @@ -29,9 +29,18 @@ inline constexpr char kFeed[] =

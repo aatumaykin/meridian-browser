@@ -1,0 +1,248 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Tue, 8 Dec 2026 00:14:34 +0300
+Subject: [PATCH 533/533] Meridian: the merge onto 1.7.2 keeps every import row
+ and Safari's open-tabs line
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The rebase took upstream's 0489/0492 shapes, and three things a person
+reads went missing in the merge. The pages of history the new tests count
+for Edge and Yandex return as t('onboarding.n_history') after passwords,
+and in Arc's row too (upstream's 0492 places them; no Arc fixture has
+history, so that row is unseen by the suite). Safari's "the tabs you had
+open go to Today" returns with its limited_moves_today and
+limited_note_today keys, the four-way ternary the person's template had.
+The dead accessText_/moveText_/limitedText_ words (upstream's; the
+template calls none of them) go, which clears the platform lint's System
+Settings hit; the sidebar's ⇧⌘J comment single-lines for its ⌘ one, and
+mac_ask's unused tr() import drops.
+---
+ .../webui_browser/meridian/mac_ask.html.ts    |  1 -
+ .../webui_browser/meridian/onboarding.html.ts |  7 +-
+ .../webui_browser/meridian/onboarding.ts      | 87 +++----------------
+ .../webui_browser/meridian/sidebar.html.ts    |  3 +-
+ .../webui_browser/meridian/strings/en.ts      |  4 +
+ .../webui_browser/meridian/strings/ru.ts      |  4 +
+ 6 files changed, 27 insertions(+), 79 deletions(-)
+
+diff --git a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
+index 487277d545..19aded58ed 100644
+--- a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
+@@ -4,7 +4,6 @@
+ 
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+-import {tr} from './improve_words.js';
+ import type {MeridianMacAskElement} from './mac_ask.js';
+ import {t} from './i18n.js';
+ 
+diff --git a/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts b/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts
+index ebe77b0ed9..e933030027 100644
+--- a/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/onboarding.html.ts
+@@ -98,11 +98,16 @@ export function getHtml(this: MeridianOnboardingElement) {
+           <p class="whisper top">${
+               this.source_ === 'arc' ?
+               t('onboarding.arc_moves') :
++              this.limited_ && this.arc_?.todayCount ?
++              t('onboarding.limited_moves_today', {name: this.sourceName_}) :
+               this.limited_ ?
+               t('onboarding.limited_moves', {name: this.sourceName_}) :
+               t('onboarding.profile_moves', {name: this.sourceName_})}</p>
+           ${this.limited_ ? html`
+-            <p class="whisper limited" id="limited">${t('onboarding.limited_note', {name: this.sourceName_})}</p>` : ''}
++            <p class="whisper limited" id="limited">${
++                this.arc_?.todayCount ?
++                t('onboarding.limited_note_today', {name: this.sourceName_}) :
++                t('onboarding.limited_note', {name: this.sourceName_})}</p>` : ''}
+           <div class="arc-move">
+             <div class="arc-stats">
+               ${this.stats_.map(x => html`<b>${x}</b>`)}
+diff --git a/chrome/browser/resources/webui_browser/meridian/onboarding.ts b/chrome/browser/resources/webui_browser/meridian/onboarding.ts
+index 52573e5ebe..5967998992 100644
+--- a/chrome/browser/resources/webui_browser/meridian/onboarding.ts
++++ b/chrome/browser/resources/webui_browser/meridian/onboarding.ts
+@@ -101,6 +101,9 @@ export function statsOf(kind: string, p: ArcPreview): string[] {
+       p.passwordCount ?
+           t('onboarding.n_passwords', {n: p.passwordCount.toLocaleString()}) :
+           '',
++      p.historyCount ?
++          t('onboarding.n_history', {n: p.historyCount.toLocaleString()}) :
++          '',
+     ].filter(x => x);
+   }
+   return [
+@@ -109,6 +112,10 @@ export function statsOf(kind: string, p: ArcPreview): string[] {
+     p.favoriteCount ?
+         t('onboarding.n_favorites', {n: p.favoriteCount.toLocaleString()}) :
+         '',
++    // REVIEW-ME: no test's Arc fixture has history pages, so this row is unseen by the suite — does a real Arc import show both this and the “Your history and the rest came too” note, or is that double-telling?
++    p.historyCount ?
++        t('onboarding.n_history', {n: p.historyCount.toLocaleString()}) :
++        '',
+   ].filter(x => x);
+ }
+ 
+@@ -404,66 +411,6 @@ export class MeridianOnboardingElement extends CrLitElement {
+         `Meridian › Import from Another Browser (${this.sourceName_})`;
+   }
+ 
+-  // The moving-in step's words.
+-  protected accessText_(): string {
+-    const n = this.sourceName_;
+-    return tr(
+-        `macOS не даёт другим приложениям читать закладки и историю ${n}. ` +
+-            'Включите Meridian в Системных настройках › Конфиденциальность ' +
+-            'и безопасность › Полный доступ к диску, а потом снова откройте ' +
+-            '«Import from Another Browser…» в меню Meridian.',
+-        `macOS keeps ${n}’s bookmarks and history private. Turn on ` +
+-            'Meridian in System Settings › Privacy & Security › Full Disk ' +
+-            'Access, then open Import from Another Browser… again.');
+-  }
+-
+-  protected moveText_(): string {
+-    const n = this.sourceName_;
+-    if (this.source_ === 'arc') {
+-      return tr(
+-          'Ваши пространства, закреплённые вкладки и избранное переедут ' +
+-              'как есть. Arc останется нетронутым.',
+-          'Your spaces, pinned tabs and favorites move over as they are. ' +
+-              'Arc stays untouched.');
+-    }
+-    if (this.limited_ && this.arc_?.todayCount) {
+-      return tr(
+-          `Закладки ${n} станут закреплёнными вкладками в пространстве, ` +
+-              'открытые вкладки окажутся в «Сегодня», история тоже ' +
+-              `переедет. ${n} останется нетронутым.`,
+-          `Your ${n} bookmarks become pinned tabs in a space, the tabs you ` +
+-              `had open go to Today, and your history comes too. ${n} ` +
+-              'stays untouched.');
+-    }
+-    if (this.limited_) {
+-      return tr(
+-          `Закладки ${n} станут закреплёнными вкладками в пространстве, ` +
+-              `история тоже переедет. ${n} останется нетронутым.`,
+-          `Your ${n} bookmarks become pinned tabs in a space, and your ` +
+-              `history comes too. ${n} stays untouched.`);
+-    }
+-    return tr(
+-        `Каждый профиль ${n} станет пространством: его закладки станут ` +
+-            'закреплёнными вкладками, а открытые вкладки окажутся в ' +
+-            `«Сегодня». ${n} останется нетронутым.`,
+-        `Each ${n} profile becomes a space: its bookmarks as pinned tabs, ` +
+-            `the tabs you had open in Today. ${n} stays untouched.`);
+-  }
+-
+-  protected limitedText_(): string {
+-    const n = this.sourceName_;
+-    if (this.arc_?.todayCount) {
+-      return tr(
+-          `Пароли и входы на сайты из ${n} не переносятся: они останутся там.`,
+-          `Passwords and sign-ins don’t come from ${n}: they stay there.`);
+-    }
+-    return tr(
+-        `Из ${n} переносятся только закладки и история: открытые вкладки, ` +
+-            'пароли и входы на сайты останутся там.',
+-        `Only bookmarks and history come from ${n}: its open tabs, ` +
+-            'passwords and sign-ins stay there.');
+-  }
+-
+   // Safari: macOS's Full Disk Access, where Meridian can be allowed.
+   protected onFullDiskClick_() {
+     this.handler_.openSystemSettingsFor('full-disk');
+@@ -606,11 +553,6 @@ export class MeridianOnboardingElement extends CrLitElement {
+   // The line under the preview: what stays, and that a click leaves out.
+   protected previewNote_(): string {
+     const n = this.keptSpaces_.length;
+-    const kept = improveInRussian() ?
+-        (n === 1 ? 'Ваше пространство останется как есть. ' :
+-                   `Ваши ${count(n, 'space')} останутся как есть. `) :
+-        `Your ${count(n, 'space')} ${n === 1 ? 'stays' : 'stay'} as ${
+-            n === 1 ? 'it is' : 'they are'}. `;
+     if (n && this.hasOwnSpaces_() && this.chips_.length &&
+         this.chips_.every(c => c.off)) {
+       return t('onboarding.preview_stays_off', {n});
+@@ -1142,21 +1084,16 @@ export class MeridianOnboardingElement extends CrLitElement {
+       const {result} = await this.handler_.importArcData(this.source_);
+       window.dispatchEvent(new Event('meridian-icons-changed'));
+       if (!result.error) {
+-        this.note_ = [this.note_, t('onboarding.history_came_too')]
+-                         .filter(x => x)
+-                         .join(' ');
++        notes.push(t('onboarding.history_came_too'));
++      }
++      if (this.source_ === 'arc') {
++        notes.push(arcBoostsNote(result, tr));
+       }
+     }
+     // Yandex Browser keeps its passwords under a key of its own: nothing
+     // to read them with. Said as it is, with the file way (if it gives one).
+     if (ok && this.source_ === 'yandex') {
+-      notes.push(tr(
+-          'Яндекс Браузер закрывает пароли своим ключом, поэтому Meridian ' +
+-              'не может их прочитать. Если Яндекс Браузер умеет сохранять ' +
+-              'их в файл, этот файл можно импортировать здесь.',
+-          'Yandex Browser locks its passwords with a key of its own, so ' +
+-              'Meridian can’t read them. If Yandex Browser can save them ' +
+-              'to a file, you can import that file here.'));
++      notes.push(t('onboarding.yandex_passwords'));
+       this.passwordsFile_ = true;
+     }
+     // Each sentence once.
+diff --git a/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts b/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
+index f0aa0da465..3af0eef5c4 100644
+--- a/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
+@@ -185,8 +185,7 @@ ${this.nowPlaying_ ? html`
+     </div>
+   </div>` : ''}
+ <div id="bottom">
+-  <!-- Arc's corner: the Library (library.ts); hovered, the latest downloads
+-       (⇧⌘J opens them too). -->
++  <!-- Arc's corner: the Library (library.ts); hovered, the latest downloads (⇧⌘J opens them too). -->
+   <button id="downloadsButton"
+       class="icon-btn downloads ${this.downloadsOpen_ ? 'open' : ''}"
+       title="${tr('Библиотека', 'Library')}"
+diff --git a/chrome/browser/resources/webui_browser/meridian/strings/en.ts b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
+index ba323b6f98..7f4803af9d 100644
+--- a/chrome/browser/resources/webui_browser/meridian/strings/en.ts
++++ b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
+@@ -999,10 +999,14 @@ export const en: Record<string, Entry> = {
+       'Your spaces, pinned tabs and favorites move over as they are. Arc stays untouched.',
+   'onboarding.limited_moves':
+       'Your {name} bookmarks become pinned tabs in a space, and your history comes too. {name} stays untouched.',
++  'onboarding.limited_moves_today':
++      'Your {name} bookmarks become pinned tabs in a space, the tabs you had open go to Today, and your history comes too. {name} stays untouched.',
+   'onboarding.profile_moves':
+       'Each {name} profile becomes a space: its bookmarks as pinned tabs, the tabs you had open in Today. {name} stays untouched.',
+   'onboarding.limited_note':
+       'Only bookmarks and history come from {name}: its open tabs, passwords and sign-ins stay there.',
++  'onboarding.limited_note_today':
++      'Passwords and sign-ins don’t come from {name}: they stay there.',
+   'onboarding.logins_title_mac': 'Stay signed in to your sites',
+   'onboarding.logins_sub_mac':
+       'Sign-ins, saved passwords and cards, so you don’t have to log in everywhere again',
+diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
+index aa8d02fde7..4d4c6f486b 100644
+--- a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
++++ b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
+@@ -1024,10 +1024,14 @@ export const ru: Record<string, Entry> = {
+       'Ваши пространства, закреплённые вкладки и избранное переносятся как есть. Arc остаётся нетронутым.',
+   'onboarding.limited_moves':
+       'Ваши закладки {name} станут закреплёнными вкладками в пространстве, история тоже перенесётся. {name} остаётся нетронутым.',
++  'onboarding.limited_moves_today':
++      'Ваши закладки {name} станут закреплёнными вкладками в пространстве, открытые вкладки окажутся в «Сегодня», история тоже перенесётся. {name} остаётся нетронутым.',
+   'onboarding.profile_moves':
+       'Каждый профиль {name} станет пространством: его закладки — закреплёнными вкладками, открытые вкладки — в Today. {name} остаётся нетронутым.',
+   'onboarding.limited_note':
+       'Из {name} переносятся только закладки и история: открытые вкладки, пароли и входы остаются там.',
++  'onboarding.limited_note_today':
++      'Пароли и входы на сайты из {name} не переносятся: они остаются там.',
+   'onboarding.logins_title_mac': 'Остаться вошедшими на ваши сайты',
+   'onboarding.logins_sub_mac':
+       'Входы, сохранённые пароли и карты, чтобы не входить заново везде',
