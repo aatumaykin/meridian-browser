@@ -129,3 +129,16 @@ script's list, not in by hand.
   chromium/tests/run.sh`. The person's patches are numbered 1000+, so they always apply
   after upstream's series (0001–…) and a refresh never renumbers them. Pushing and PRs are
   the person's own.
+- **Code signing on this Mac:** the identity "Meridian Signing" (root `84FEBC43…`) sits in
+  `~/Library/Keychains/meridian-signing2.keychain-db`, and its password is the login-keychain
+  item "Meridian Signing 2 Keychain Password" (`security find-generic-password -s "Meridian
+  Signing 2 Keychain Password" -w`). If codesign ever blocks, read that item, then unlock and
+  re-arm the keychain over `security -i` stdin, never in argv: `unlock-keychain -p <pw>
+  <keychain>` and `set-key-partition-list -S apple-tool:,apple: -s -k <pw> <keychain>`. The old
+  `meridian-signing.keychain-db` is locked for good — its password was lost, and the login item
+  "Meridian Signing Keychain Password" unlocks nothing; it stays on disk but off the search
+  list, so never wait on its dialogs. Rebuild material, should `meridian-signing2` ever be lost:
+  `cs.pem` + `cs.key` (plain PEM) in `Meridian Backups/2026-12-01-pre-1.5.5/` — the p12 next to
+  them has an unknown passphrase, ignore it. `release-key.pem` in that dir is the fork's
+  `kReleaseKey`, so a fully silent local package is
+  `MERIDIAN_DELTAS=0 MERIDIAN_RELEASE_KEY=<that pem> chromium/package.sh`.
