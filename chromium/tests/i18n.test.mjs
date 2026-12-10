@@ -83,13 +83,19 @@ process.exit(0);`);
     const w = {
       send: 'Отправить',
       usePage: 'Использовать эту страницу',
-      newChat: 'Новый чат',
       tuneHint: 'Темы, Space, Boost и сочетания клавиш, которые стоит попробовать.',
     };
 
     assert.equal(await b.eval(`${AK}.getElementById('send').textContent.trim()`), w.send, 'Send button');
     assert.equal(await b.eval(`${AK}.querySelector('label.check').textContent.trim()`), w.usePage, 'the page checkbox');
-    assert.equal(await b.eval(`${AK}.getElementById('new').title`), w.newChat, 'the new-chat button');
+    // 0517: the New-chat button is in words and only once a chat exists; its
+    // title carries the ⌘K hint. A message is put in directly (no answer
+    // needed) so the button is there to read.
+    await b.eval(`app.$.ask.messages_ = [{role: 'user', text: 'q', tools: [], error: ''}]`);
+    await b.waitFor(`!!${AK}.getElementById('new')`);
+    assert.match(await b.eval(`${AK}.getElementById('new').title`), /^Новый чат \(⌘K\)$/, 'the new-chat button');
+    assert.equal(await b.eval(`${AK}.getElementById('new').textContent.trim()`), 'Новый чат', 'the new-chat words');
+    await b.eval(`app.$.ask.messages_ = []`);
     assert.equal(await b.eval(`${AK}.querySelector('.starter[data-kind="tune"] .starter-hint').textContent.trim()`), w.tuneHint, 'a starter hint');
     // The starter that names this page's host, in the same language.
     assert.ok((await b.eval(`${AK}.querySelector('.starter[data-kind="focus"] .starter-label').textContent`)).includes('127.0.0.1'), 'the page host is named');

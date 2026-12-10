@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Sun, 29 Nov 2026 23:35:40 +0300
-Subject: [PATCH 520/533] =?UTF-8?q?Meridian:=20the=20Ask=20panel=20is=20a?=
+Subject: [PATCH 530/545] =?UTF-8?q?Meridian:=20the=20Ask=20panel=20is=20a?=
  =?UTF-8?q?=20real=20Pi=20session=20=E2=80=94=20tools,=20questions,=20mode?=
  =?UTF-8?q?l,=20history?=
 MIME-Version: 1.0
@@ -13,11 +13,11 @@ Content-Transfer-Encoding: 8bit
 ---
  .../browser/resources/webui_browser/BUILD.gn  |   2 +
  .../resources/webui_browser/meridian/ask.css  |  72 +++++
- .../webui_browser/meridian/ask.html.ts        |  48 ++++
- .../resources/webui_browser/meridian/ask.ts   | 268 ++++++++++++++++--
+ .../webui_browser/meridian/ask.html.ts        |  48 +++
+ .../resources/webui_browser/meridian/ask.ts   | 303 ++++++++++++++++--
  .../webui_browser/meridian/chat_backend.ts    |  78 +++++
- .../webui_browser/meridian/pi_chat_backend.ts | 234 +++++++++++++++
- 6 files changed, 682 insertions(+), 20 deletions(-)
+ .../webui_browser/meridian/pi_chat_backend.ts | 234 ++++++++++++++
+ 6 files changed, 711 insertions(+), 26 deletions(-)
  create mode 100644 chrome/browser/resources/webui_browser/meridian/chat_backend.ts
  create mode 100644 chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts
 
@@ -35,12 +35,12 @@ index 4badcbe0db..67e6261cec 100644
      "meridian/tidy.html.ts",
      "meridian/tidy.ts",
 diff --git a/chrome/browser/resources/webui_browser/meridian/ask.css b/chrome/browser/resources/webui_browser/meridian/ask.css
-index deb96f3928..876db05f4b 100644
+index 76d287f0e6..7885523dd1 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ask.css
 +++ b/chrome/browser/resources/webui_browser/meridian/ask.css
-@@ -492,3 +492,75 @@ button.who:hover {
-   gap: 6px;
-   margin-top: 4px;
+@@ -513,3 +513,75 @@ button.who:hover {
+ .new-chat:hover {
+   background: color-mix(in srgb, var(--meridian-text, #1d1d22) 12%, transparent);
  }
 +
 +/* Pi's model: a menu beside who answers, in the header. */
@@ -115,7 +115,7 @@ index deb96f3928..876db05f4b 100644
 +  color: var(--meridian-text-muted);
 +}
 diff --git a/chrome/browser/resources/webui_browser/meridian/ask.html.ts b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
-index 34572b6899..1d3239e1d1 100644
+index 66dbc29d34..e5d4d27292 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ask.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
 @@ -8,6 +8,7 @@ import type {MeridianAskElement} from './ask.js';
@@ -126,7 +126,7 @@ index 34572b6899..1d3239e1d1 100644
  
  export function getHtml(this: MeridianAskElement) {
    return html`<!--_html_template_start_-->
-@@ -29,6 +30,26 @@ export function getHtml(this: MeridianAskElement) {
+@@ -30,6 +31,26 @@ export function getHtml(this: MeridianAskElement) {
          <button id="whoMore" class="who-item more" role="menuitem"
              @click="${this.onConnectMoreClick_}">Connect another AI…</button>
        </div>` : ''}
@@ -151,9 +151,9 @@ index 34572b6899..1d3239e1d1 100644
 +          </div>` : ''}
 +      </span>` : ''}
      <div class="grow"></div>
-     <button id="new" class="icon-btn" title="New chat"
-         @click="${this.onNewClick_}">${icon('plus', 15)}</button>
-@@ -111,6 +132,33 @@ export function getHtml(this: MeridianAskElement) {
+     ${this.messages_.length ? html`
+       <button id="new" class="new-chat" title="${keyText('New chat (⌘K)')}"
+@@ -114,6 +135,33 @@ export function getHtml(this: MeridianAskElement) {
            </div>` : ''}`}
        </div>`)}
    </div>
@@ -188,12 +188,12 @@ index 34572b6899..1d3239e1d1 100644
      <textarea id="input" rows="2" placeholder="Ask about this page…"
          @keydown="${this.onInputKeydown_}"></textarea>
 diff --git a/chrome/browser/resources/webui_browser/meridian/ask.ts b/chrome/browser/resources/webui_browser/meridian/ask.ts
-index 6aff4dc0ce..a642c36e86 100644
+index d69b8a1885..00dbe42371 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ask.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/ask.ts
-@@ -14,6 +14,9 @@ import type {Boost, Item, SidebarHandlerInterface} from '../sidebar.mojom-webui.
- import {getCss} from './ask.css.js';
+@@ -15,6 +15,9 @@ import {getCss} from './ask.css.js';
  import {getHtml} from './ask.html.js';
+ import {isMac} from './keys.js';
  import {renderMarkdown} from './markdown.js';
 +import {MojoChatBackend} from './chat_backend.js';
 +import {PiChatBackend} from './pi_chat_backend.js';
@@ -201,7 +201,7 @@ index 6aff4dc0ce..a642c36e86 100644
  
  export interface Message {
    role: 'user'|'assistant';
-@@ -30,6 +33,9 @@ export interface Message {
+@@ -31,6 +34,9 @@ export interface Message {
    // With an error: one button that fixes it and asks again (an agent's own
    // model in place of its spent free one).
    fix?: AskFix;
@@ -211,7 +211,7 @@ index 6aff4dc0ce..a642c36e86 100644
  }
  
  export interface AskFix {
-@@ -123,6 +129,12 @@ export class MeridianAskElement extends CrLitElement {
+@@ -153,6 +159,12 @@ export class MeridianAskElement extends CrLitElement {
        pickedLabel_: {state: true, type: String},
        choices_: {state: true, type: Array},
        menuOpen_: {state: true, type: Boolean},
@@ -224,7 +224,7 @@ index 6aff4dc0ce..a642c36e86 100644
      };
    }
  
-@@ -146,7 +158,24 @@ export class MeridianAskElement extends CrLitElement {
+@@ -176,6 +188,16 @@ export class MeridianAskElement extends CrLitElement {
    protected accessor pickedLabel_: string = '';
    protected accessor choices_: AiChoice[] = [];
    protected accessor menuOpen_: boolean = false;
@@ -239,6 +239,12 @@ index 6aff4dc0ce..a642c36e86 100644
 +  protected accessor levels_: string[] = [];
 +  protected accessor modelMenuOpen_: boolean = false;
    private sessionId_: string = crypto.randomUUID();
+   // A chat belongs to its tab and the site it was asked on (09.12: a chat
+   // asked on one site went on answering about it on the next). Other tabs'
+@@ -183,6 +205,13 @@ export class MeridianAskElement extends CrLitElement {
+   private tabChats_: Map<string, TabChat> = new Map();
+   private tab_: string = '';
+   private site_: string = '';
 +  // The setup suggestion's one-shot text session ("chat-…"), while it runs:
 +  // a system prompt stays on the text path even under Pi.
 +  private textSession_: string = '';
@@ -249,19 +255,25 @@ index 6aff4dc0ce..a642c36e86 100644
    // The sites a setup suggestion was given (hostnames): a link rule may only
    // name one of these.
    private setupHosts_: Set<string> = new Set();
-@@ -155,14 +184,22 @@ export class MeridianAskElement extends CrLitElement {
+@@ -191,14 +220,27 @@ export class MeridianAskElement extends CrLitElement {
  
    override connectedCallback() {
      super.connectedCallback();
 +    this.mojo().setSession(this.sessionId_);
      this.listenerId_ =
          browserProxyFactory.getInstance().callbackRouter.onAiEvent.addListener(
-             (session: string, type: string, text: string) =>
--                session === this.sessionId_ && this.onEvent_(type, text));
-+                // The setup suggestion's one-shot text session; the
-+                // conversation itself comes through its backend.
-+                session === this.textSession_ && !!this.textSession_ &&
-+                this.onTextEvent_(type, text));
+-            (session: string, type: string, text: string) =>
+-                this.onAnyEvent_(session, type, text));
++            (session: string, type: string, text: string) => {
++              // The setup suggestion's one-shot text session; the conversation
++              // itself comes through its backend (a chat kept with another
++              // tab goes on answering while that tab is away).
++              if (session === this.textSession_ && !!this.textSession_) {
++                this.onTextEvent_(type, text);
++                return;
++              }
++              this.onAnyEvent_(session, type, text);
++            });
    }
  
    override disconnectedCallback() {
@@ -273,7 +285,7 @@ index 6aff4dc0ce..a642c36e86 100644
      if (this.listenerId_ !== null) {
        browserProxyFactory.getInstance().callbackRouter.removeListener(
            this.listenerId_);
-@@ -181,24 +218,82 @@ export class MeridianAskElement extends CrLitElement {
+@@ -217,24 +259,82 @@ export class MeridianAskElement extends CrLitElement {
      }
      this.withPage_ = withPage;
      // The chat stays with whoever was asked, and the header says so.
@@ -361,7 +373,7 @@ index 6aff4dc0ce..a642c36e86 100644
        await this.refreshHost_();
        await this.updateComplete;
        this.shadowRoot.querySelector<HTMLTextAreaElement>('#input')?.focus();
-@@ -221,8 +316,10 @@ export class MeridianAskElement extends CrLitElement {
+@@ -257,8 +357,10 @@ export class MeridianAskElement extends CrLitElement {
                                                          SETUP_BLOCK, '')
                                                          .trimEnd()) :
                                                  [],
@@ -374,8 +386,95 @@ index 6aff4dc0ce..a642c36e86 100644
                                              error: m.error,
                                              fix: m.fix,
                                            }));
-@@ -237,7 +334,40 @@ export class MeridianAskElement extends CrLitElement {
+@@ -273,13 +375,9 @@ export class MeridianAskElement extends CrLitElement {
      }
+   }
+ 
+-  // An answer for this chat, or for one kept with another tab (it goes on
+-  // while that tab is away).
++  // An answer for a chat kept with another tab (it goes on while that tab
++  // is away); the shown chat's own events come through its backend.
+   private onAnyEvent_(session: string, type: string, text: string) {
+-    if (session === this.sessionId_) {
+-      this.onEvent_(type, text);
+-      return;
+-    }
+     for (const chat of this.tabChats_.values()) {
+       if (chat.sessionId !== session) {
+         continue;
+@@ -308,6 +406,9 @@ export class MeridianAskElement extends CrLitElement {
+ 
+   private loadChat_(chat: TabChat) {
+     this.sessionId_ = chat.sessionId;
++    // The backends follow the chat: the text path's listener and provider.
++    this.mojo().setSession(chat.sessionId);
++    this.mojo().setProvider(chat.picked);
+     this.messages_ = chat.messages;
+     this.busy_ = chat.busy;
+     this.picked_ = chat.picked;
+@@ -318,7 +419,13 @@ export class MeridianAskElement extends CrLitElement {
+ 
+   // A new, empty chat (the last one's session ended).
+   private freshChat_() {
+-    this.handler_.aiReset(this.sessionId_);
++    if (this.usingPi_()) {
++      // The browser forgets the conversation, and Pi starts a session a
++      // restart can resume.
++      void this.pi().reset();
++    } else {
++      void this.mojo().reset();
++    }
+     this.loadChat_({
+       sessionId: crypto.randomUUID(),
+       messages: [],
+@@ -329,8 +436,12 @@ export class MeridianAskElement extends CrLitElement {
+       site: '',
+       open: false,
+     });
++    this.request_ = null;
++    this.notice_ = '';
++    this.textSession_ = '';
+     this.boosting_ = false;
+     this.menuOpen_ = false;
++    this.modelMenuOpen_ = false;
+   }
+ 
+   // The active tab and the URL it shows (app.ts, on every change). Another
+@@ -351,11 +462,19 @@ export class MeridianAskElement extends CrLitElement {
+         this.handler_.aiReset(this.sessionId_);
+       }
+       this.tab_ = tab;
++      // The Pi conversation lives in its process: the chat parked with the
++      // tab keeps only what it showed, and re-attaches (history and all)
++      // when the tab is back.
++      this.pi_?.dispose();
++      this.pi_ = undefined;
+       const back = this.tabChats_.get(tab);
+       this.tabChats_.delete(tab);
+       if (back && (!site || back.site === site)) {
+         this.loadChat_(back);
+         this.open = back.open;
++        if (this.usingPi_()) {
++          void this.pi().open();
++        }
+       } else {
+         if (back) {
+           this.handler_.aiReset(back.sessionId);
+@@ -379,7 +498,11 @@ export class MeridianAskElement extends CrLitElement {
+     }
+     if (this.site_ && (this.messages_.length || this.open)) {
+       if (this.busy_) {
+-        this.handler_.aiStop(this.sessionId_);
++        if (this.usingPi_()) {
++          this.pi().stop();
++        } else {
++          this.mojo().stop();
++        }
+       }
+       this.freshChat_();
+       this.open = false;
+@@ -388,7 +511,40 @@ export class MeridianAskElement extends CrLitElement {
+     this.refreshHost_();
    }
  
 +  // A conversation's events, by whoever answered. For Pi, the messages
@@ -415,7 +514,7 @@ index 6aff4dc0ce..a642c36e86 100644
      const messages = [...this.messages_];
      const last = messages[messages.length - 1];
      if (!last || last.role !== 'assistant') {
-@@ -263,6 +393,7 @@ export class MeridianAskElement extends CrLitElement {
+@@ -414,6 +570,7 @@ export class MeridianAskElement extends CrLitElement {
        this.busy_ = false;
      } else if (type === 'done') {
        this.busy_ = false;
@@ -423,7 +522,7 @@ index 6aff4dc0ce..a642c36e86 100644
        if (updated.wantsSetup) {
          updated.setup = this.readSetup_(updated.text);
        }
-@@ -274,7 +405,19 @@ export class MeridianAskElement extends CrLitElement {
+@@ -425,7 +582,19 @@ export class MeridianAskElement extends CrLitElement {
    private send_() {
      const input = this.shadowRoot.querySelector<HTMLTextAreaElement>('#input');
      const text = input?.value.trim() || '';
@@ -444,7 +543,7 @@ index 6aff4dc0ce..a642c36e86 100644
        return;
      }
      input!.value = '';
-@@ -284,8 +427,7 @@ export class MeridianAskElement extends CrLitElement {
+@@ -435,8 +604,7 @@ export class MeridianAskElement extends CrLitElement {
        {role: 'assistant', text: '', tools: [], error: ''},
      ];
      this.busy_ = true;
@@ -454,7 +553,7 @@ index 6aff4dc0ce..a642c36e86 100644
    }
  
    private async refreshHost_() {
-@@ -353,14 +495,30 @@ export class MeridianAskElement extends CrLitElement {
+@@ -504,14 +672,30 @@ export class MeridianAskElement extends CrLitElement {
    }
  
    private ask_(shown: string, sent: string, wantsSetup = false) {
@@ -487,7 +586,7 @@ index 6aff4dc0ce..a642c36e86 100644
    }
  
    // Only names and sites: no addresses of pages, titles or history.
-@@ -695,18 +853,33 @@ export class MeridianAskElement extends CrLitElement {
+@@ -855,13 +1039,25 @@ export class MeridianAskElement extends CrLitElement {
    }
  
    protected onStopClick_() {
@@ -500,33 +599,22 @@ index 6aff4dc0ce..a642c36e86 100644
 +    this.mojo().stop();
    }
  
--  protected onNewClick_() {
--    this.handler_.aiReset(this.sessionId_);
-+  protected async onNewClick_() {
-+    if (this.usingPi_()) {
-+      // The browser forgets the conversation, and Pi starts a session a
-+      // restart can resume.
-+      await this.pi().reset();
-+    } else {
-+      void this.mojo().reset();
-+    }
-     this.sessionId_ = crypto.randomUUID();
-+    this.mojo().setSession(this.sessionId_);
-+    this.textSession_ = '';
-     this.messages_ = [];
-     this.busy_ = false;
-     this.boosting_ = false;
--    this.picked_ = '';
--    this.pickedLabel_ = '';
-+    this.pick_('', '');
-+    this.request_ = null;
-+    this.notice_ = '';
-     this.menuOpen_ = false;
-+    this.modelMenuOpen_ = false;
-     this.refreshHost_();
-   }
- 
-@@ -735,9 +908,11 @@ export class MeridianAskElement extends CrLitElement {
+   protected onNewClick_() {
+     if (this.busy_) {
+-      this.handler_.aiStop(this.sessionId_);
++      if (this.usingPi_()) {
++        // Only the turn is aborted; the conversation lives on in Pi.
++        this.pi().stop();
++      } else {
++        this.mojo().stop();
++      }
+     }
++    // The chat ends, the site it was asked on stays (the next one is about
++    // the same site).
+     const site = this.site_;
+     this.freshChat_();
+     this.site_ = site;
+@@ -894,9 +1090,11 @@ export class MeridianAskElement extends CrLitElement {
    protected onChoiceClick_(e: Event) {
      const el = e.currentTarget as HTMLElement;
      // A new AI gets its own "this goes to…" before the first thing is sent.
@@ -540,7 +628,7 @@ index 6aff4dc0ce..a642c36e86 100644
    }
  
    protected onConnectMoreClick_() {
-@@ -745,8 +920,61 @@ export class MeridianAskElement extends CrLitElement {
+@@ -904,8 +1102,61 @@ export class MeridianAskElement extends CrLitElement {
      this.fire('meridian-show-settings', 'ai');
    }
  

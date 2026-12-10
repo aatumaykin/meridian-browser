@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Sun, 29 Nov 2026 20:45:33 +0300
-Subject: [PATCH 518/533] Meridian: PiSessions, Pi over RPC for the Ask panel
+Subject: [PATCH 528/545] Meridian: PiSessions, Pi over RPC for the Ask panel
  (one conversation per profile, Mission Control node)
 
 ---
@@ -23,10 +23,10 @@ Subject: [PATCH 518/533] Meridian: PiSessions, Pi over RPC for the Ask panel
  create mode 100644 chrome/browser/meridian/ai/pi_sessions.h
 
 diff --git a/chrome/browser/meridian/BUILD.gn b/chrome/browser/meridian/BUILD.gn
-index 9c55b5332f..a86d5d91f3 100644
+index 335acb1599..33f9cfa3ad 100644
 --- a/chrome/browser/meridian/BUILD.gn
 +++ b/chrome/browser/meridian/BUILD.gn
-@@ -518,6 +518,8 @@ source_set("meridian") {
+@@ -522,6 +522,8 @@ source_set("meridian") {
      "ai/local_agents.h",
      "ai/page_fetcher.cc",
      "ai/page_fetcher.h",
@@ -764,10 +764,10 @@ index 35f4aa3919..1d88e30836 100644
  inline constexpr char kMemberName[] = "meridian.member_name";
  // A notification when an agent waits for the person (Mission Control).
 diff --git a/chrome/browser/meridian/sidebar.mojom b/chrome/browser/meridian/sidebar.mojom
-index 06b18a90a6..b5e30c6f18 100644
+index f1a5daccbe..c4bd93efde 100644
 --- a/chrome/browser/meridian/sidebar.mojom
 +++ b/chrome/browser/meridian/sidebar.mojom
-@@ -697,6 +697,10 @@ interface SidebarPage {
+@@ -705,6 +705,10 @@ interface SidebarPage {
        => (string choice, bool remember);
    // The built-in AI streams: "text" (a delta), "tool", "done" or "error".
    OnAiEvent(string session_id, string type, string text);
@@ -778,7 +778,7 @@ index 06b18a90a6..b5e30c6f18 100644
    // Mission Control (mission_control.h): its snapshot as JSON on every
    // change; an in-window notice when an agent waits while Meridian is in
    // front; open it on a node (a notification was clicked).
-@@ -1098,8 +1102,14 @@ interface SidebarHandler {
+@@ -1106,8 +1110,14 @@ interface SidebarHandler {
    SearchUrl(string keyword, string terms) => (string url);
    AiStop(string session_id);
    AiReset(string session_id);
@@ -796,10 +796,10 @@ index 06b18a90a6..b5e30c6f18 100644
    GetAllowedAi() => (array<AllowedAi> allowed);
    ForgetAiConsent(string id);
 diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
-index ccfbf1527b..3b4fbb1e44 100644
+index 0621185b77..f25b9ae259 100644
 --- a/chrome/browser/meridian/sidebar_handler.cc
 +++ b/chrome/browser/meridian/sidebar_handler.cc
-@@ -67,6 +67,7 @@
+@@ -68,6 +68,7 @@
  #include "chrome/browser/meridian/ai/accounts.h"
  #include "chrome/browser/meridian/ai/chats.h"
  #include "chrome/browser/meridian/ai/local_agents.h"
@@ -807,7 +807,7 @@ index ccfbf1527b..3b4fbb1e44 100644
  #include "chrome/browser/meridian/ai/process_runner.h"
  #include "chrome/browser/meridian/ai/providers.h"
  #include "chrome/browser/meridian/ai/tidy.h"
-@@ -344,6 +345,11 @@ SidebarHandler::SidebarHandler(
+@@ -345,6 +346,11 @@ SidebarHandler::SidebarHandler(
            mission::MissionControlFactory::GetForProfile(browser->GetProfile())) {
      mission_observation_.Observe(mission);
    }
@@ -819,7 +819,7 @@ index ccfbf1527b..3b4fbb1e44 100644
    StartArchiveTimer();
    prefs_.Init(browser->GetProfile()->GetPrefs());
    for (const char* pref :
-@@ -1140,6 +1146,19 @@ void SidebarHandler::OnMissionToast(const std::string& node_id,
+@@ -1146,6 +1152,19 @@ void SidebarHandler::OnMissionToast(const std::string& node_id,
    }
  }
  
@@ -839,7 +839,7 @@ index ccfbf1527b..3b4fbb1e44 100644
  void SidebarHandler::GetMissionState(GetMissionStateCallback callback) {
    mission::MissionControl* mission =
        mission::MissionControlFactory::GetForProfile(browser_->GetProfile());
-@@ -2067,13 +2086,23 @@ void SidebarHandler::AiChatWith(const std::string& session_id,
+@@ -2137,13 +2156,23 @@ void SidebarHandler::AiChatWith(const std::string& session_id,
  void SidebarHandler::GetAiStatus(GetAiStatusCallback callback) {
    AiService* ai = AiServiceFactory::GetForProfile(browser_->GetProfile());
    if (!ai) {
@@ -865,7 +865,7 @@ index ccfbf1527b..3b4fbb1e44 100644
        },
        ai->GetWeakPtr(), std::move(callback)));
  }
-@@ -2541,6 +2570,28 @@ void SidebarHandler::AiReset(const std::string& session_id) {
+@@ -2611,6 +2640,28 @@ void SidebarHandler::AiReset(const std::string& session_id) {
    }
  }
  
@@ -895,7 +895,7 @@ index ccfbf1527b..3b4fbb1e44 100644
  bool SidebarHandler::ShowSettings(BrowserWindowInterface* browser) {
    auto it = Handlers().find(browser);
 diff --git a/chrome/browser/meridian/sidebar_handler.h b/chrome/browser/meridian/sidebar_handler.h
-index cee0cb663b..b0eb3727d5 100644
+index b30fa2442c..c30a27dfe1 100644
 --- a/chrome/browser/meridian/sidebar_handler.h
 +++ b/chrome/browser/meridian/sidebar_handler.h
 @@ -18,6 +18,7 @@
@@ -914,7 +914,7 @@ index cee0cb663b..b0eb3727d5 100644
                         public TabStripModelObserver,
                         public Updater::Observer {
   public:
-@@ -356,6 +358,8 @@ class SidebarHandler : public mojom::SidebarHandler,
+@@ -357,6 +359,8 @@ class SidebarHandler : public mojom::SidebarHandler,
                bool with_page) override;
    void AiStop(const std::string& session_id) override;
    void AiReset(const std::string& session_id) override;
@@ -923,7 +923,7 @@ index cee0cb663b..b0eb3727d5 100644
    void GetAiStatus(GetAiStatusCallback callback) override;
    void GetAiProviders(bool fresh, GetAiProvidersCallback callback) override;
    void AddAiKey(const std::string& key, AddAiKeyCallback callback) override;
-@@ -553,6 +557,10 @@ class SidebarHandler : public mojom::SidebarHandler,
+@@ -562,6 +566,10 @@ class SidebarHandler : public mojom::SidebarHandler,
                        const std::string& title,
                        const std::string& body) override;
  
@@ -934,7 +934,7 @@ index cee0cb663b..b0eb3727d5 100644
    TabStripModel* model();
    mojom::SidebarStatePtr BuildState();
    void OnArcRead(std::string source,
-@@ -683,6 +691,8 @@ class SidebarHandler : public mojom::SidebarHandler,
+@@ -694,6 +702,8 @@ class SidebarHandler : public mojom::SidebarHandler,
    base::ScopedObservation<mission::MissionControl,
                            mission::MissionControl::Observer>
        mission_observation_{this};

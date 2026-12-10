@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Wed, 2 Dec 2026 08:50:04 +0300
-Subject: [PATCH 528/533] Meridian: the panels' strings move into en/ru
+Subject: [PATCH 538/545] Meridian: the panels' strings move into en/ru
  dictionaries (i18n parts 1-3)
 
 Every literal in the browser's own panels was English whatever the
@@ -31,7 +31,7 @@ written baseline of the few technical ones left.
  .../webui_browser/meridian/agent_asks.ts      |   29 +-
  .../webui_browser/meridian/archive.html.ts    |    8 +-
  .../webui_browser/meridian/archive.ts         |    5 +-
- .../webui_browser/meridian/ask.html.ts        |   62 +-
+ .../webui_browser/meridian/ask.html.ts        |   65 +-
  .../resources/webui_browser/meridian/ask.ts   |   30 +-
  .../webui_browser/meridian/chat.html.ts       |   35 +-
  .../resources/webui_browser/meridian/chat.ts  |    9 +-
@@ -51,17 +51,17 @@ written baseline of the few technical ones left.
  .../webui_browser/meridian/onboarding.ts      |  233 +--
  .../webui_browser/meridian/settings.html.ts   |  603 ++++---
  .../webui_browser/meridian/settings.ts        |  366 ++--
- .../webui_browser/meridian/settings_index.ts  |  203 ++-
+ .../webui_browser/meridian/settings_index.ts  |  211 ++-
  .../webui_browser/meridian/sidebar.html.ts    |   61 +-
  .../webui_browser/meridian/sidebar.ts         |   24 +-
  .../meridian/site_control.html.ts             |   48 +-
  .../webui_browser/meridian/site_control.ts    |   42 +-
- .../webui_browser/meridian/strings/en.ts      | 1441 ++++++++++++++++
- .../webui_browser/meridian/strings/ru.ts      | 1486 +++++++++++++++++
+ .../webui_browser/meridian/strings/en.ts      | 1443 ++++++++++++++++
+ .../webui_browser/meridian/strings/ru.ts      | 1488 +++++++++++++++++
  .../webui_browser/meridian/tab_row.html.ts    |    9 +-
  .../webui_browser/meridian/tab_row.ts         |    3 +-
  .../webui_browser/meridian/tidy.html.ts       |   37 +-
- 36 files changed, 4222 insertions(+), 1357 deletions(-)
+ 36 files changed, 4232 insertions(+), 1362 deletions(-)
  create mode 100644 chrome/browser/resources/webui_browser/meridian/i18n.ts
  create mode 100644 chrome/browser/resources/webui_browser/meridian/strings/en.ts
  create mode 100644 chrome/browser/resources/webui_browser/meridian/strings/ru.ts
@@ -337,7 +337,7 @@ index ec4645684f..d97eb0d477 100644
                                  weekday: 'long',
                                  month: 'long',
 diff --git a/chrome/browser/resources/webui_browser/meridian/ask.html.ts b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
-index 35af6e4316..92437bd003 100644
+index 9931418ff7..2994425fb4 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ask.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
 @@ -6,6 +6,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
@@ -348,7 +348,7 @@ index 35af6e4316..92437bd003 100644
  import {icon} from './icons.js';
  import {keyText} from './keys.js';
  import {modelRef} from './pi_rpc.js';
-@@ -18,7 +19,7 @@ export function getHtml(this: MeridianAskElement) {
+@@ -19,7 +20,7 @@ export function getHtml(this: MeridianAskElement) {
      ${this.pickedLabel_ || this.who_ ? html`
        <button id="who" class="who" aria-haspopup="menu"
            aria-expanded="${this.menuOpen_}"
@@ -357,7 +357,7 @@ index 35af6e4316..92437bd003 100644
            >${this.pickedLabel_ || this.who_}${icon('chevronDown', 11)}</button>`
          : ''}
      ${this.menuOpen_ ? html`
-@@ -28,14 +29,14 @@ export function getHtml(this: MeridianAskElement) {
+@@ -29,14 +30,14 @@ export function getHtml(this: MeridianAskElement) {
                data-label="${c.label}" @click="${this.onChoiceClick_}">
              ${agentLogo(c.logo, 16)}${c.label}</button>`)}
          <button id="whoMore" class="who-item more" role="menuitem"
@@ -375,7 +375,7 @@ index 35af6e4316..92437bd003 100644
          ${this.modelMenuOpen_ ? html`
            <div id="modelMenu" role="menu">
              ${this.piModels_().map(m => html`
-@@ -43,7 +44,7 @@ export function getHtml(this: MeridianAskElement) {
+@@ -44,7 +45,7 @@ export function getHtml(this: MeridianAskElement) {
                    data-ref="${modelRef(m)}"
                    @click="${this.onModelItemClick_}">${m.name || m.id}</button>`)}
              ${this.levels_.length > 1 ? html`
@@ -384,13 +384,16 @@ index 35af6e4316..92437bd003 100644
                ${this.levels_.map(l => html`
                  <button class="who-item level-item" role="menuitem"
                      data-level="${l}"
-@@ -51,23 +52,22 @@ export function getHtml(this: MeridianAskElement) {
-           </div>` : ''}
+@@ -53,24 +54,24 @@ export function getHtml(this: MeridianAskElement) {
        </span>` : ''}
      <div class="grow"></div>
--    <button id="new" class="icon-btn" title="New chat"
-+    <button id="new" class="icon-btn" title="${t('ask.new_chat')}"
-         @click="${this.onNewClick_}">${icon('plus', 15)}</button>
+     ${this.messages_.length ? html`
+-      <button id="new" class="new-chat" title="${keyText('New chat (⌘K)')}"
+-          @click="${this.onNewClick_}">${icon('plus', 13)} New chat</button>`
++      <button id="new" class="new-chat"
++          title="${t('ask.new_chat')}${keyText(' (⌘K)')}"
++          @click="${this.onNewClick_}">${icon('plus', 13)} ${t('ask.new_chat')}</button>`
+         : ''}
 -    <button id="close" class="icon-btn" title="Close${keyText(' (⌘J)')}"
 +    <button id="close" class="icon-btn" title="${t('ask.close')}${keyText(' (⌘J)')}"
          @click="${this.onCloseClick_}">${icon('x', 15)}</button>
@@ -413,7 +416,7 @@ index 35af6e4316..92437bd003 100644
          ${this.starters_().map(s => html`
            <button class="starter" data-kind="${s.kind}"
                @click="${this.onStarterClick_}">
-@@ -83,44 +83,44 @@ export function getHtml(this: MeridianAskElement) {
+@@ -86,44 +87,44 @@ export function getHtml(this: MeridianAskElement) {
            ${this.busy_ && m.index === this.rendered_.length - 1 && !m.text ?
                html`<div class="thinking" role="status">
                  <i></i><i></i><i></i>
@@ -470,7 +473,7 @@ index 35af6e4316..92437bd003 100644
                </div>
              </div>` : ''}
            ${m.error ? html`<div class="error">${m.error}
-@@ -128,7 +128,7 @@ export function getHtml(this: MeridianAskElement) {
+@@ -131,7 +132,7 @@ export function getHtml(this: MeridianAskElement) {
                <button class="btn fix" data-index="${m.index}"
                    @click="${this.onFixClick_}">${m.fix.label}</button>` :
                html`<button class="report-link" data-error="${m.error}"
@@ -479,7 +482,7 @@ index 35af6e4316..92437bd003 100644
            </div>` : ''}`}
        </div>`)}
    </div>
-@@ -149,29 +149,29 @@ export function getHtml(this: MeridianAskElement) {
+@@ -152,29 +153,29 @@ export function getHtml(this: MeridianAskElement) {
          <textarea id="requestEditor" rows="4">${this.request_.prefill}</textarea>` : ''}
        <div class="request-actions">
          <button id="requestOk" class="btn primary"
@@ -517,18 +520,18 @@ index 35af6e4316..92437bd003 100644
    </div>
  </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/ask.ts b/chrome/browser/resources/webui_browser/meridian/ask.ts
-index a642c36e86..821945a923 100644
+index 00dbe42371..2380f43c40 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ask.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/ask.ts
-@@ -15,6 +15,7 @@ import {getCss} from './ask.css.js';
- import {getHtml} from './ask.html.js';
+@@ -16,6 +16,7 @@ import {getHtml} from './ask.html.js';
+ import {isMac} from './keys.js';
  import {renderMarkdown} from './markdown.js';
  import {MojoChatBackend} from './chat_backend.js';
 +import {t} from './i18n.js';
  import {PiChatBackend} from './pi_chat_backend.js';
  import type {PiModel, PiRequest} from './pi_rpc.js';
  
-@@ -447,13 +448,13 @@ export class MeridianAskElement extends CrLitElement {
+@@ -624,13 +625,13 @@ export class MeridianAskElement extends CrLitElement {
          [
            {
              kind: 'focus',
@@ -546,7 +549,7 @@ index a642c36e86..821945a923 100644
            },
          ] :
          [];
-@@ -461,13 +462,13 @@ export class MeridianAskElement extends CrLitElement {
+@@ -638,13 +639,13 @@ export class MeridianAskElement extends CrLitElement {
        ...site,
        {
          kind: 'tune',
@@ -564,7 +567,7 @@ index a642c36e86..821945a923 100644
        },
      ];
    }
-@@ -725,7 +726,7 @@ export class MeridianAskElement extends CrLitElement {
+@@ -902,7 +903,7 @@ export class MeridianAskElement extends CrLitElement {
          text: '',
          tools: [],
          error: '',
@@ -573,7 +576,7 @@ index a642c36e86..821945a923 100644
        },
      ];
      this.busy_ = true;
-@@ -741,7 +742,7 @@ export class MeridianAskElement extends CrLitElement {
+@@ -918,7 +919,7 @@ export class MeridianAskElement extends CrLitElement {
      };
      const {state} = await this.handler_.getBoost();
      if (!state.host) {
@@ -582,7 +585,7 @@ index a642c36e86..821945a923 100644
        return;
      }
      const host = state.host;
-@@ -770,7 +771,7 @@ export class MeridianAskElement extends CrLitElement {
+@@ -947,7 +948,7 @@ export class MeridianAskElement extends CrLitElement {
        }));
      }
      // The page shows the work too (boost_magic.ts).
@@ -591,7 +594,7 @@ index a642c36e86..821945a923 100644
      const poll = setInterval(async () => {
        const {progress, detail, applied, redesign} =
            await this.handler_.getImproveProgress();
-@@ -784,8 +785,7 @@ export class MeridianAskElement extends CrLitElement {
+@@ -961,8 +962,7 @@ export class MeridianAskElement extends CrLitElement {
            stop: redesign && applied > 0 ?
                () => this.handler_.stopImprove() :
                undefined,
@@ -601,7 +604,7 @@ index a642c36e86..821945a923 100644
          });
        }
      }, 300);
-@@ -807,9 +807,7 @@ export class MeridianAskElement extends CrLitElement {
+@@ -984,9 +984,7 @@ export class MeridianAskElement extends CrLitElement {
        undo: () => this.undoBoost_(index),
      });
      finish({
@@ -855,7 +858,7 @@ index ad21e39e55..652f86f9be 100644
    </div>
  </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/command_bar.ts b/chrome/browser/resources/webui_browser/meridian/command_bar.ts
-index 9faca7a49b..0509d2715e 100644
+index fe08a4930d..ddb8054ada 100644
 --- a/chrome/browser/resources/webui_browser/meridian/command_bar.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/command_bar.ts
 @@ -22,6 +22,7 @@ import {browserProxyFactory} from '../sidebar.mojom-webui.js';
@@ -2791,7 +2794,7 @@ index 7b5ad23de5..52573e5ebe 100644
      const favorites: Item[] =
          p.favorites.filter((_, i) => this.pickedFavorites_[i]);
 diff --git a/chrome/browser/resources/webui_browser/meridian/settings.html.ts b/chrome/browser/resources/webui_browser/meridian/settings.html.ts
-index f4bbaeac80..abcf06fa79 100644
+index 6eda32d360..8a24fb15e1 100644
 --- a/chrome/browser/resources/webui_browser/meridian/settings.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/settings.html.ts
 @@ -5,6 +5,7 @@
@@ -2848,7 +2851,7 @@ index f4bbaeac80..abcf06fa79 100644
            @click="${this.onCloseClick_}">${icon('x', 16)}</button>
      </header>
      <div id="body">
-@@ -60,58 +61,52 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -60,20 +61,19 @@ export function getHtml(this: MeridianSettingsElement) {
                  .since="${this.settings_.memberSince}" .spaces="${this.spaces_}"
                  @member-rename="${this.onMemberRename_}">
              </meridian-member-card>
@@ -2872,6 +2875,9 @@ index f4bbaeac80..abcf06fa79 100644
 -                      @click="${this.onImportArcClick_}">Import…</button>
 +                      @click="${this.onImportArcClick_}">${t('settings.import_ellipsis')}</button>
                  </div>
+                 <div class="row">
+                   <div class="row-text">
+@@ -87,40 +87,35 @@ export function getHtml(this: MeridianSettingsElement) {
                  ${this.arcPasswords_ ? html`
                    <div class="row">
                      <div class="row-text">
@@ -2923,7 +2929,7 @@ index f4bbaeac80..abcf06fa79 100644
                      </div>
                    </div>
                    ${this.arcExtensions_.map(x => html`
-@@ -120,16 +115,16 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -129,16 +124,16 @@ export function getHtml(this: MeridianSettingsElement) {
                          <div class="row-label">${x.name}</div>
                        </div>
                        ${x.installed ? html`
@@ -2944,7 +2950,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                </div>
              </div>
-@@ -138,89 +133,85 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -147,89 +142,85 @@ export function getHtml(this: MeridianSettingsElement) {
        ${this.settings_ && this.section_ === 'general' ? html`
          <section id="general">
            <div class="group">
@@ -3058,7 +3064,7 @@ index f4bbaeac80..abcf06fa79 100644
                </div>
                <div class="row">
                  <div class="row-text">
-@@ -239,13 +230,12 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -248,13 +239,12 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -3075,7 +3081,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <select id="archiveAfter" @change="${this.onArchiveChange_}">
                    ${this.archiveChoices_.map(c => html`
-@@ -256,11 +246,8 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -265,11 +255,8 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -3089,7 +3095,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <select id="sleepAfter" @change="${this.onSleepChange_}">
                    ${this.sleepChoices_.map(c => html`
-@@ -273,7 +260,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -282,7 +269,7 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -3098,7 +3104,7 @@ index f4bbaeac80..abcf06fa79 100644
              <div class="card">
                <div class="row">
                  <div class="row-text">
-@@ -283,60 +270,58 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -292,60 +279,58 @@ export function getHtml(this: MeridianSettingsElement) {
                  ${this.updateReady_() ? html`
                    <button id="restartUpdate" class="btn primary"
                        @click="${this.onRestartUpdateClick_}">
@@ -3172,7 +3178,7 @@ index f4bbaeac80..abcf06fa79 100644
                  ${icon('chevronRight', 14)}
                </button>
              </div>
-@@ -348,24 +333,22 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -357,24 +342,22 @@ export function getHtml(this: MeridianSettingsElement) {
            <div class="hero">
              <div class="hero-ic">${icon('link', 22)}</div>
              <div>
@@ -3203,7 +3209,7 @@ index f4bbaeac80..abcf06fa79 100644
                    <input class="text rule-pattern" .value="${r.pattern}"
                        data-index="${r.index}" spellcheck="false"
                        placeholder="github.com or notion.so/acme/*"
-@@ -373,58 +356,54 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -382,58 +365,54 @@ export function getHtml(this: MeridianSettingsElement) {
                    <span class="rule-arrow">${icon('arrowRight', 14)}</span>
                    <select class="rule-target" data-index="${r.index}"
                        @change="${this.onRuleTargetChange_}">
@@ -3277,7 +3283,7 @@ index f4bbaeac80..abcf06fa79 100644
                      @input="${this.onTryInput_}">
                  <span id="tryResult" class="muted">${this.tryResult_}</span>
                </div>
-@@ -437,37 +416,31 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -446,37 +425,31 @@ export function getHtml(this: MeridianSettingsElement) {
            <div class="hero">
              <div class="hero-ic">${icon('sparkles', 22)}</div>
              <div>
@@ -3323,7 +3329,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <select class="select" id="askWith"
                      @change="${this.onAskWithChange_}">
-@@ -480,7 +453,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -489,7 +462,7 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -3332,7 +3338,7 @@ index f4bbaeac80..abcf06fa79 100644
              <div class="card" id="aiRows">
                ${this.claudeRow_ && this.hasAiKey_ ? html`
                  <div class="row radio ${this.claudeRow_.on ? 'on' : ''}"
-@@ -491,7 +464,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -500,7 +473,7 @@ export function getHtml(this: MeridianSettingsElement) {
                        <span class="tag ${this.claudeRow_.statusKind}">
                          ${this.claudeRow_.status}</span>
                        ${this.claudeRow_.on ? html`
@@ -3341,7 +3347,7 @@ index f4bbaeac80..abcf06fa79 100644
                      <div class="row-desc">${this.claudeRow_.desc}</div>
                    </div>
                  </div>` : ''}
-@@ -505,7 +478,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -514,7 +487,7 @@ export function getHtml(this: MeridianSettingsElement) {
                      <div class="row-label">${it.row.label}
                        <span class="tag ${it.row.statusKind}">${it.row.status}</span>
                        ${it.row.on ? html`
@@ -3350,7 +3356,7 @@ index f4bbaeac80..abcf06fa79 100644
                      <div class="row-desc">${it.row.desc}</div>
                    </div>
                    ${it.row.hasModels ? html`
-@@ -528,7 +501,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -537,7 +510,7 @@ export function getHtml(this: MeridianSettingsElement) {
                    <div class="row-text">
                      <div class="row-label">${it.group.short}
                        <span class="tag">Workbench</span></div>
@@ -3359,7 +3365,7 @@ index f4bbaeac80..abcf06fa79 100644
                    </div>
                  </div>` : ''}
                  ${[it.group].filter((g): g is AccountGroup => !!g).map(g => html`
-@@ -546,17 +519,17 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -555,17 +528,17 @@ export function getHtml(this: MeridianSettingsElement) {
                  @click="${this.onSignInAccountClick_}">${g.single.actionLabel}
              </button>` : ''}
            ${g.single.connectable ? html`${g.single.connected ? html`
@@ -3381,7 +3387,7 @@ index f4bbaeac80..abcf06fa79 100644
          </div>` : html`
          <div class="sub-title">${g.short}</div>
          ${g.chips.map(c => html`
-@@ -565,11 +538,11 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -574,11 +547,11 @@ export function getHtml(this: MeridianSettingsElement) {
                ${c.renaming ? html`
                  <input class="text sub-name-input" .value="${c.label}"
                      data-vendor="${c.vendor}" data-id="${c.id}"
@@ -3395,7 +3401,7 @@ index f4bbaeac80..abcf06fa79 100644
                      data-id="${c.id}" @click="${this.onAccountClick_}">${c.label}</button>`}
                <div class="row-desc">${c.where}</div>
              </div>
-@@ -582,29 +555,29 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -591,29 +564,29 @@ export function getHtml(this: MeridianSettingsElement) {
                    @click="${this.onSignInAccountClick_}">${c.actionLabel}
                </button>` : ''}
              ${c.connectable ? html`${c.connected ? html`
@@ -3433,7 +3439,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>` : ''}
              </span>
            </div>`)}
-@@ -612,29 +585,28 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -621,29 +594,28 @@ export function getHtml(this: MeridianSettingsElement) {
            <div class="row sub-add-row">
              <button class="sub-add" data-vendor="${g.vendor}"
                  id="addAccount-${g.vendor}" @click="${this.onAddAccountClick_}">
@@ -3470,7 +3476,7 @@ index f4bbaeac80..abcf06fa79 100644
                    @change="${this.onSpaceAccountChange_}">
                  ${g.choices.map(c => html`
                    <option value="${c.value}" ?selected="${c.value === s.chosen}">
-@@ -642,9 +614,9 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -651,9 +623,9 @@ export function getHtml(this: MeridianSettingsElement) {
                </select>
              </label>`)}
            <label class="acc-space main">
@@ -3482,7 +3488,7 @@ index f4bbaeac80..abcf06fa79 100644
                  @change="${this.onMainAccountChange_}">
                ${g.choices.map(c => html`
                  <option value="${c.value}" ?selected="${c.value === g.main}">
-@@ -656,8 +628,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -665,8 +637,7 @@ export function getHtml(this: MeridianSettingsElement) {
                ${!this.aiRows_.length && !this.hasAiKey_ ? html`
                  <div class="row" id="aiNone">
                    <div class="row-text">
@@ -3492,7 +3498,7 @@ index f4bbaeac80..abcf06fa79 100644
                    </div>
                  </div>` : ''}
              </div>
-@@ -666,7 +637,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -675,7 +646,7 @@ export function getHtml(this: MeridianSettingsElement) {
            </div>
            ${this.moreRows_.length ? html`
              <details class="group more-ai" id="moreAi">
@@ -3501,7 +3507,7 @@ index f4bbaeac80..abcf06fa79 100644
                  <span class="more-names">${this.moreRows_.map(r => r.label)
                      .join(' · ')}</span></summary>
                <div class="more-grid">
-@@ -677,27 +648,27 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -686,27 +657,27 @@ export function getHtml(this: MeridianSettingsElement) {
                      ${r.action ? html`
                        <button class="btn small" data-id="${r.id}"
                            data-action="${r.action}"
@@ -3537,7 +3543,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>` : ''}
                ${this.keyRows_.map(k => html`
                  <div class="row">
-@@ -705,27 +676,25 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -714,27 +685,25 @@ export function getHtml(this: MeridianSettingsElement) {
                      <div class="row-label">${k.vendor}</div>
                      <div class="row-desc">${k.desc}</div>
                    </div>
@@ -3572,7 +3578,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                </div>
                <div class="row">
-@@ -736,27 +705,23 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -745,27 +714,23 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <input id="customKey" class="text grow" type="password"
@@ -3605,7 +3611,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="missionNotify"
                      .checked="${this.settings_.missionNotify}"
-@@ -766,89 +731,82 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -775,89 +740,82 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -3715,7 +3721,7 @@ index f4bbaeac80..abcf06fa79 100644
                      </div>
                      <label class="switch"><input type="checkbox"
                          data-space="${s.id}"
-@@ -856,14 +814,12 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -865,14 +823,12 @@ export function getHtml(this: MeridianSettingsElement) {
                          @change="${this.onAgentSpaceChange_}"><span></span></label>
                    </div>`)}
                  ${!this.settings_.agentSpaceIds.length ? html`
@@ -3733,7 +3739,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="allowJs"
                      .checked="${this.settings_.agentAllowJs}"
-@@ -871,26 +827,24 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -880,26 +836,24 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -3765,7 +3771,7 @@ index f4bbaeac80..abcf06fa79 100644
                        data-site="${site}" @click="${this.onUploadSiteRemoveClick_}">
                      ${icon('trash', 15)}</button>
                  </div>`)}
-@@ -901,11 +855,8 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -910,11 +864,8 @@ export function getHtml(this: MeridianSettingsElement) {
              <div class="card">
                <div class="row">
                  <div class="row-text">
@@ -3779,7 +3785,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <label class="switch"><input type="checkbox"
                      id="workbenchRecentProjects"
-@@ -976,11 +927,8 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -985,11 +936,8 @@ export function getHtml(this: MeridianSettingsElement) {
                ` : ''}
                <div class="row">
                  <div class="row-text">
@@ -3793,7 +3799,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                </div>
                ${this.settings_.secretFileOptouts.map(o => html`
-@@ -988,25 +936,24 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -997,25 +945,24 @@ export function getHtml(this: MeridianSettingsElement) {
                    <div class="row-text">
                      <div class="row-label">${o.path}</div>
                      <div class="row-desc" title="${o.project}">
@@ -3824,7 +3830,7 @@ index f4bbaeac80..abcf06fa79 100644
              <div class="card">
                ${this.connectRows_().map(cli => html`
                  <div class="row connect-row ${cli.found ? '' : 'off'}"
-@@ -1021,13 +968,13 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1030,13 +977,13 @@ export function getHtml(this: MeridianSettingsElement) {
                            ''}</div>
                      <div class="row-desc connect-desc">${cli.desc}</div>
                      ${cli.needsCli ? html`
@@ -3842,7 +3848,7 @@ index f4bbaeac80..abcf06fa79 100644
                        <div class="row-desc mono">${cli.details}</div>
                      </details>
                      ${cli.accounts.length ? html`
-@@ -1041,42 +988,46 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1050,42 +997,46 @@ export function getHtml(this: MeridianSettingsElement) {
                                <button class="link" data-id="${cli.id}"
                                    data-account="${a.id}"
                                    @click="${this.onConnectAccountClick_}">
@@ -3897,7 +3903,7 @@ index f4bbaeac80..abcf06fa79 100644
                </p>` : ''}
            </div>
          </section>` : ''}
-@@ -1089,30 +1040,34 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1098,30 +1049,34 @@ export function getHtml(this: MeridianSettingsElement) {
                  <div class="card who-offer">
                    <div class="row">
                      <div class="row-text">
@@ -3942,7 +3948,7 @@ index f4bbaeac80..abcf06fa79 100644
              <div class="card">
                ${this.profileRows_.map(p => html`
                  <div class="row profile" data-id="${p.id}">
-@@ -1120,13 +1075,16 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1129,13 +1084,16 @@ export function getHtml(this: MeridianSettingsElement) {
                      <div class="row-label">${p.name}</div>
                      <div class="row-desc">${p.usage}</div>
                    </div>
@@ -3962,7 +3968,7 @@ index f4bbaeac80..abcf06fa79 100644
                        ?disabled="${!p.canDelete}"
                        @click="${this.onProfileDeleteClick_}">
                      ${icon('trash', 15)}</button>
-@@ -1134,12 +1092,10 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1143,12 +1101,10 @@ export function getHtml(this: MeridianSettingsElement) {
                <div class="row">
                  <button id="newProfile" class="btn"
                      @click="${this.onNewProfileClick_}">
@@ -3977,7 +3983,7 @@ index f4bbaeac80..abcf06fa79 100644
            </div>
          </section>` : ''}
  
-@@ -1199,14 +1155,12 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1208,14 +1164,12 @@ export function getHtml(this: MeridianSettingsElement) {
        ${this.settings_ && this.section_ === 'advanced' ? html`
          <section id="advanced">
            <div class="group">
@@ -3995,7 +4001,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="adblock"
                      .checked="${this.settings_.adblock}"
-@@ -1214,9 +1168,10 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1223,9 +1177,10 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -4009,7 +4015,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <label class="switch"><input type="checkbox"
                      id="hideCookieBanners"
-@@ -1225,9 +1180,10 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1234,9 +1189,10 @@ export function getHtml(this: MeridianSettingsElement) {
                </div>
                <div class="row">
                  <div class="row-text">
@@ -4023,7 +4029,7 @@ index f4bbaeac80..abcf06fa79 100644
                  </div>
                  <label class="switch"><input type="checkbox" id="cleanLinks"
                      .checked="${this.settings_.cleanLinks}"
-@@ -1236,43 +1192,47 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1245,43 +1201,47 @@ export function getHtml(this: MeridianSettingsElement) {
              </div>
            </div>
            <div class="group">
@@ -4087,7 +4093,7 @@ index f4bbaeac80..abcf06fa79 100644
                </div>
              </div>
            </div>
-@@ -1281,42 +1241,43 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1290,42 +1250,43 @@ export function getHtml(this: MeridianSettingsElement) {
      ${this.connecting_ ? html`
        <div class="confirm">
          <div class="confirm-card">
@@ -4149,7 +4155,7 @@ index f4bbaeac80..abcf06fa79 100644
            </div>
          </div>
        </div>` : ''}
-@@ -1325,15 +1286,15 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1334,15 +1295,15 @@ export function getHtml(this: MeridianSettingsElement) {
          <div class="confirm-card">
            <h3>${this.profileEdit_.title}</h3>
            <input id="profileName" class="text" spellcheck="false"
@@ -4168,7 +4174,7 @@ index f4bbaeac80..abcf06fa79 100644
            </div>
          </div>
        </div>` : ''}
-@@ -1344,7 +1305,7 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1353,7 +1314,7 @@ export function getHtml(this: MeridianSettingsElement) {
            <p>${this.profileConfirm_.text}</p>
            <div class="confirm-actions">
              <button class="btn" @click="${this.onProfileCancelClick_}">
@@ -4177,7 +4183,7 @@ index f4bbaeac80..abcf06fa79 100644
              <button id="profileConfirm" class="btn danger"
                  @click="${this.onProfileConfirmClick_}">
                ${this.profileConfirm_.button}</button>
-@@ -1354,13 +1315,13 @@ export function getHtml(this: MeridianSettingsElement) {
+@@ -1363,13 +1324,13 @@ export function getHtml(this: MeridianSettingsElement) {
      ${this.confirmClear_ ? html`
        <div class="confirm">
          <div class="confirm-card">
@@ -4196,7 +4202,7 @@ index f4bbaeac80..abcf06fa79 100644
          </div>
        </div>` : ''}
 diff --git a/chrome/browser/resources/webui_browser/meridian/settings.ts b/chrome/browser/resources/webui_browser/meridian/settings.ts
-index 70c655127f..838dc4855c 100644
+index 6722c77cea..436724e358 100644
 --- a/chrome/browser/resources/webui_browser/meridian/settings.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/settings.ts
 @@ -14,6 +14,7 @@ import {backupFileName, backupOf, parseBackup, pickBackupFile, restoreBackup, sa
@@ -5006,7 +5012,7 @@ index 70c655127f..838dc4855c 100644
    }
  
    protected onImportArcClick_() {
-@@ -2079,11 +2104,14 @@ export class MeridianSettingsElement extends CrLitElement {
+@@ -2086,11 +2111,14 @@ export class MeridianSettingsElement extends CrLitElement {
      const {target, spaceId, pattern} =
          await this.handler_.testLinkRoute(this.settings_.atc, url);
      const space = this.spaces_.find(s => s.id === spaceId);
@@ -5027,7 +5033,7 @@ index 70c655127f..838dc4855c 100644
  }
  
 diff --git a/chrome/browser/resources/webui_browser/meridian/settings_index.ts b/chrome/browser/resources/webui_browser/meridian/settings_index.ts
-index defc02f17b..5e83b165c8 100644
+index f7f353cfa2..496ff5094d 100644
 --- a/chrome/browser/resources/webui_browser/meridian/settings_index.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/settings_index.ts
 @@ -9,8 +9,10 @@
@@ -5058,7 +5064,7 @@ index defc02f17b..5e83b165c8 100644
    words,
    section: sectionId,
    find,
-@@ -46,91 +48,128 @@ const chromium = (id: string, name: string, page: string,
+@@ -46,95 +48,132 @@ const chromium = (id: string, name: string, page: string,
                    words: string[]): SettingsEntry => ({
    id: `set:chromium-${id}`,
    name,
@@ -5150,6 +5156,10 @@ index defc02f17b..5e83b165c8 100644
 -  option('about', 'advanced', 'Advanced', 'About Meridian', 'About',
 -         ['version', 'licence', 'license']),
 -
+-  option('import-other', 'member', 'Get started',
+-         'Import from Another Browser', 'Import from another browser',
+-         ['chrome', 'edge', 'yandex', 'яндекс', 'brave', 'firefox', 'safari',
+-          'bookmarks', 'move in']),
 -  option('welcome-tour', 'member', 'Get started', 'Welcome Tour',
 -         'Welcome tour', ['onboarding', 'intro', 'tutorial']),
 -
@@ -5234,6 +5244,10 @@ index defc02f17b..5e83b165c8 100644
 +  o('about', 'advanced', 'settings.idx_about', 'settings.about',
 +    ['version', 'licence', 'license', 'о программе']),
 +
++  o('import-other', 'member', 'settings.idx_import_other',
++    'settings.import_other_label',
++    ['chrome', 'edge', 'yandex', 'яндекс', 'brave', 'firefox', 'safari',
++     'bookmarks', 'move in']),
 +  o('welcome-tour', 'member', 'settings.idx_welcome_tour',
 +    'settings.welcome_tour',
 +    ['onboarding', 'intro', 'tutorial', 'знакомство']),
@@ -5431,7 +5445,7 @@ index 1687a58908..f0aa0da465 100644
              @click="${this.onDownloadActionClick_}">
            ${icon('search', 14)}
 diff --git a/chrome/browser/resources/webui_browser/meridian/sidebar.ts b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
-index 2c55b0ac57..fae7c1aec7 100644
+index 53f8753985..ce3d9119e2 100644
 --- a/chrome/browser/resources/webui_browser/meridian/sidebar.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
 @@ -39,6 +39,7 @@ import type {CommandBarTab} from './command_bar.js';
@@ -5774,10 +5788,10 @@ index fb05d7d716..214d74c4af 100644
    protected async onTranslateClick_() {
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/en.ts b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
 new file mode 100644
-index 0000000000..ba323b6f98
+index 0000000000..294be4fb35
 --- /dev/null
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
-@@ -0,0 +1,1441 @@
+@@ -0,0 +1,1443 @@
 +// Copyright 2026 The Meridian Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -5964,6 +5978,8 @@ index 0000000000..ba323b6f98
 +  // Settings — member.
 +  'settings.get_started': 'Get started',
 +  'settings.click_your_name': 'Click your name to change it.',
++  'settings.idx_import_other': 'Import from Another Browser',
++  'settings.import_other_label': 'Import from another browser',
 +  'settings.import_from_arc': 'Import from Arc',
 +  'settings.import_from_arc_desc':
 +      'Spaces, pinned tabs, folders, favorites and sign-ins.',
@@ -7221,10 +7237,10 @@ index 0000000000..ba323b6f98
 +};
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
 new file mode 100644
-index 0000000000..aa8d02fde7
+index 0000000000..9a3e78d20c
 --- /dev/null
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
-@@ -0,0 +1,1486 @@
+@@ -0,0 +1,1488 @@
 +// Copyright 2026 The Meridian Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -7412,6 +7428,8 @@ index 0000000000..aa8d02fde7
 +  // Настройки — раздел пользователя.
 +  'settings.get_started': 'Начните здесь',
 +  'settings.click_your_name': 'Нажмите своё имя, чтобы сменить его.',
++  'settings.idx_import_other': 'Импорт из другого браузера',
++  'settings.import_other_label': 'Импорт из другого браузера',
 +  'settings.import_from_arc': 'Импорт из Arc',
 +  'settings.import_from_arc_desc':
 +      'Пространства, закреплённые вкладки, папки, избранное и входы на сайты.',

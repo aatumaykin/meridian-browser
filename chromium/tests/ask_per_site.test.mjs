@@ -54,13 +54,14 @@ process.stdin.resume(); process.stdin.on('end', () => {
     await b.eval(`app.$.tabstrip.activateTab(${JSON.stringify(first.id)})`);
     await b.waitFor(`app.$.ask.open && ${msgs} === 2`);
 
-    // Another site in this tab: the chat ends and the panel closes; ⌘J there is a new chat.
-    const page = (await (await fetch(`${b.base}/json/list`)).json()).find((t) => t.type === 'page' && t.url === siteA);
-    const ws = new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((r) => ws.onopen = r);
-    ws.send(JSON.stringify({ id: 1, method: 'Page.navigate', params: { url: `http://localhost:${port}/c` } }));
+    // Another site in this tab: the chat ends and the panel closes; ⌘J there
+    // is a new chat. b.page() waits the target out: right after a tab switch
+    // or a cross-site navigation, /json/list can show the old target with an
+    // empty URL for a moment (agent.test.mjs waits for the same reason).
+    const page = await b.page(`${siteA}$`);
+    await page.cdp.send('Page.navigate', { url: `http://localhost:${port}/c` });
     await b.waitFor(`!app.$.ask.open`, 10000);
-    ws.close();
+    page.close();
     await b.eval(`app.$.ask.toggle()`);
     await b.waitFor(`app.$.ask.open`);
     assert.equal(await b.eval(msgs), 0, 'a new chat on the new site');
@@ -78,7 +79,7 @@ process.stdin.resume(); process.stdin.on('end', () => {
     await new Promise((r) => ws2.onopen = r);
     ws2.send(JSON.stringify({ id: 1, method: 'Page.navigate', params: { url: `http://localhost:${port}/d` } }));
     await b.waitFor(`[...app.$.tabstrip.tabs_.values()].find((t) => t.isActive)?.url.endsWith('/d')`, 10000);
-    ws2.close();
+    page2.close();
     assert.equal(await b.eval(`app.$.ask.open`), true);
     assert.equal(await b.eval(msgs), 2);
 

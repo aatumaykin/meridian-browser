@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Meridian <meridian@localhost>
 Date: Thu, 10 Dec 2026 16:33:43 +0300
-Subject: [PATCH] Meridian: launching Ask starts a new chat, the X ends it, and
- a starter retells the page
+Subject: [PATCH 543/545] Meridian: launching Ask starts a new chat, the X ends
+ it, and a starter retells the page
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -21,17 +21,17 @@ chat does, a question still waiting going with its conversation.
 The empty panel's suggestions gained a page retell: the page itself goes
 with the question, and the answer is asked for in the person's language.
 ---
- chrome/browser/resources/webui_browser/app.ts |  4 +-
- .../resources/webui_browser/meridian/ask.ts   | 97 ++++++++++++++++---
- .../webui_browser/meridian/strings/en.ts      |  2 +
- .../webui_browser/meridian/strings/ru.ts      |  3 +
- 4 files changed, 92 insertions(+), 14 deletions(-)
+ chrome/browser/resources/webui_browser/app.ts |   4 +-
+ .../resources/webui_browser/meridian/ask.ts   | 127 ++++++++++++++----
+ .../webui_browser/meridian/strings/en.ts      |   2 +
+ .../webui_browser/meridian/strings/ru.ts      |   3 +
+ 4 files changed, 107 insertions(+), 29 deletions(-)
 
 diff --git a/chrome/browser/resources/webui_browser/app.ts b/chrome/browser/resources/webui_browser/app.ts
-index 80b9a95ea9..dd2006a5bf 100644
+index 5a0b5aeb1b..64d598918c 100644
 --- a/chrome/browser/resources/webui_browser/app.ts
 +++ b/chrome/browser/resources/webui_browser/app.ts
-@@ -1152,7 +1152,9 @@ export class WebuiBrowserAppElement extends CrLitElement {
+@@ -1159,7 +1159,9 @@ export class WebuiBrowserAppElement extends CrLitElement {
        id: string, assistant: boolean, panel: string = '') {
      if (assistant) {
        if (!this.$.ask.open) {
@@ -43,10 +43,10 @@ index 80b9a95ea9..dd2006a5bf 100644
        return;
      }
 diff --git a/chrome/browser/resources/webui_browser/meridian/ask.ts b/chrome/browser/resources/webui_browser/meridian/ask.ts
-index 821945a923..c86dd2fd54 100644
+index 2380f43c40..731e45d2cc 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ask.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/ask.ts
-@@ -77,7 +77,7 @@ export interface AiChoice {
+@@ -107,7 +107,7 @@ export interface AiChoice {
  
  // What the panel offers before the first question.
  export interface Starter {
@@ -55,17 +55,17 @@ index 821945a923..c86dd2fd54 100644
    label: string;
    hint: string;
  }
-@@ -170,6 +170,9 @@ export class MeridianAskElement extends CrLitElement {
-   protected accessor levels_: string[] = [];
-   protected accessor modelMenuOpen_: boolean = false;
-   private sessionId_: string = crypto.randomUUID();
+@@ -206,6 +206,9 @@ export class MeridianAskElement extends CrLitElement {
+   private tabChats_: Map<string, TabChat> = new Map();
+   private tab_: string = '';
+   private site_: string = '';
 +  // Launching the panel starts a new chat, except the first open after the
 +  // browser started: that one shows the conversation a restart brought back.
 +  private everOpened_ = false;
    // The setup suggestion's one-shot text session ("chat-…"), while it runs:
    // a system prompt stays on the text path even under Pi.
    private textSession_: string = '';
-@@ -284,21 +287,61 @@ export class MeridianAskElement extends CrLitElement {
+@@ -325,21 +328,61 @@ export class MeridianAskElement extends CrLitElement {
    }
  
    async toggle() {
@@ -138,7 +138,42 @@ index 821945a923..c86dd2fd54 100644
    }
  
    override willUpdate(changed: PropertyValues<this>) {
-@@ -460,6 +503,11 @@ export class MeridianAskElement extends CrLitElement {
+@@ -419,6 +462,9 @@ export class MeridianAskElement extends CrLitElement {
+   }
+ 
+   // A new, empty chat (the last one's session ended).
++  // A new, empty chat (the last one's session ended), about whatever site
++  // the caller keeps: the reset ends the session it names first, then the
++  // id moves on (clearChat_).
+   private freshChat_() {
+     if (this.usingPi_()) {
+       // The browser forgets the conversation, and Pi starts a session a
+@@ -427,22 +473,8 @@ export class MeridianAskElement extends CrLitElement {
+     } else {
+       void this.mojo().reset();
+     }
+-    this.loadChat_({
+-      sessionId: crypto.randomUUID(),
+-      messages: [],
+-      busy: false,
+-      picked: '',
+-      pickedLabel: '',
+-      withPage: true,
+-      site: '',
+-      open: false,
+-    });
+-    this.request_ = null;
+-    this.notice_ = '';
+-    this.textSession_ = '';
+-    this.boosting_ = false;
+-    this.menuOpen_ = false;
+-    this.modelMenuOpen_ = false;
++    this.clearChat_();
++    this.withPage_ = true;
+   }
+ 
+   // The active tab and the URL it shows (app.ts, on every change). Another
+@@ -637,6 +669,11 @@ export class MeridianAskElement extends CrLitElement {
          [];
      return [
        ...site,
@@ -150,7 +185,7 @@ index 821945a923..c86dd2fd54 100644
        {
          kind: 'tune',
          label: t('ask.starter_tune_label'),
-@@ -482,6 +530,12 @@ export class MeridianAskElement extends CrLitElement {
+@@ -659,6 +696,12 @@ export class MeridianAskElement extends CrLitElement {
      }
      if (kind === 'focus' || kind === 'look') {
        this.makeBoost_(label, kind === 'focus' ? FOCUS_WISH : LOOK_WISH);
@@ -163,29 +198,31 @@ index 821945a923..c86dd2fd54 100644
      } else if (kind === 'tune') {
        this.withPage_ = false;
        this.ask_(label,
-@@ -867,6 +921,13 @@ export class MeridianAskElement extends CrLitElement {
-     } else {
-       void this.mojo().reset();
-     }
-+    this.clearChat_();
-+    this.refreshHost_();
-+  }
-+
-+  // The chat is over: the panel's own state starts over. The backend is
-+  // reset by the caller first, with the session id it is to end.
-+  private clearChat_() {
-     this.sessionId_ = crypto.randomUUID();
-     this.mojo().setSession(this.sessionId_);
-     this.textSession_ = '';
-@@ -878,7 +939,6 @@ export class MeridianAskElement extends CrLitElement {
-     this.notice_ = '';
-     this.menuOpen_ = false;
-     this.modelMenuOpen_ = false;
--    this.refreshHost_();
+@@ -1063,6 +1106,23 @@ export class MeridianAskElement extends CrLitElement {
+     this.shadowRoot.querySelector<HTMLTextAreaElement>('#input')?.focus();
    }
  
++  // The chat is over: the panel's own state starts over. The backend is
++  // reset by the caller first, with the session id it is to end. The site
++  // and the tab stay: the next chat is about the same place.
++  private clearChat_() {
++    this.sessionId_ = crypto.randomUUID();
++    this.mojo().setSession(this.sessionId_);
++    this.textSession_ = '';
++    this.messages_ = [];
++    this.busy_ = false;
++    this.boosting_ = false;
++    this.pick_('', '');
++    this.request_ = null;
++    this.notice_ = '';
++    this.menuOpen_ = false;
++    this.modelMenuOpen_ = false;
++  }
++
    protected async onWhoClick_(e: Event) {
-@@ -977,6 +1037,17 @@ export class MeridianAskElement extends CrLitElement {
+     e.stopPropagation();
+     if (this.menuOpen_) {
+@@ -1159,6 +1219,17 @@ export class MeridianAskElement extends CrLitElement {
  
    protected onCloseClick_() {
      this.open = false;
@@ -204,7 +241,7 @@ index 821945a923..c86dd2fd54 100644
  
    // The error's button: the fix, then the same question again.
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/en.ts b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
-index 7f4803af9d..96d4f278c9 100644
+index 7b6408b97f..b5eb9220f2 100644
 --- a/chrome/browser/resources/webui_browser/meridian/strings/en.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
 @@ -19,6 +19,8 @@ export const en: Record<string, Entry> = {
@@ -217,7 +254,7 @@ index 7f4803af9d..96d4f278c9 100644
    'ask.starter_tune_hint': 'Themes, spaces, Boosts and shortcuts worth trying.',
    'ask.starter_setup_label': 'Suggest a setup from what I use',
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
-index 4d4c6f486b..37b640ad7c 100644
+index 9b0d41eea4..88614e334b 100644
 --- a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
 @@ -20,6 +20,9 @@ export const ru: Record<string, Entry> = {

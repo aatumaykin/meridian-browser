@@ -316,6 +316,9 @@ test('Pi in Ask: New chat starts a fresh Pi session and that is what a restart r
     const before = at(argsOf(log, 1), '--session-id');
     await b.click(`${AK}.getElementById('new')`);
     await b.waitFor(`!${AK}.querySelector('.msg.user')`);
+    // The clear and the new_session go out together; the stand-in's log
+    // lags a moment behind (ask_new_chat polls for the same command).
+    await until(() => read(log, '1.stdin'), (s) => /"type":"new_session"/.test(s));
     assert.match(read(log, '1.stdin'), /"type":"new_session"/);
     await send(b, 'two');
     await b.waitFor(`${lastAnswer}?.includes('two')`, 15000);
