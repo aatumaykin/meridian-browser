@@ -1,0 +1,232 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Meridian <meridian@localhost>
+Date: Thu, 10 Dec 2026 16:33:43 +0300
+Subject: [PATCH] Meridian: launching Ask starts a new chat, the X ends it, and
+ a starter retells the page
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A launch (⌘J) opened onto whatever conversation was there: an old chat
+greeted every launch. Now opening the panel starts a new chat — except the
+first open after the browser started, which still shows the conversation a
+restart brought back (the session a restart can resume), and except while a
+question waits or an answer streams. A mission's reveal opens the panel
+without starting one: the conversation the mission runs is what is to be
+shown.
+
+The X closed the panel and kept the chat; it ends the chat now too, as New
+chat does, a question still waiting going with its conversation.
+
+The empty panel's suggestions gained a page retell: the page itself goes
+with the question, and the answer is asked for in the person's language.
+---
+ chrome/browser/resources/webui_browser/app.ts |  4 +-
+ .../resources/webui_browser/meridian/ask.ts   | 97 ++++++++++++++++---
+ .../webui_browser/meridian/strings/en.ts      |  2 +
+ .../webui_browser/meridian/strings/ru.ts      |  3 +
+ 4 files changed, 92 insertions(+), 14 deletions(-)
+
+diff --git a/chrome/browser/resources/webui_browser/app.ts b/chrome/browser/resources/webui_browser/app.ts
+index 80b9a95ea9..dd2006a5bf 100644
+--- a/chrome/browser/resources/webui_browser/app.ts
++++ b/chrome/browser/resources/webui_browser/app.ts
+@@ -1152,7 +1152,9 @@ export class WebuiBrowserAppElement extends CrLitElement {
+       id: string, assistant: boolean, panel: string = '') {
+     if (assistant) {
+       if (!this.$.ask.open) {
+-        this.$.ask.toggle();
++        // The conversation the mission runs is what the panel is to show;
++        // a reveal is not a launch, so it starts no new chat.
++        this.$.ask.reveal();
+       }
+       return;
+     }
+diff --git a/chrome/browser/resources/webui_browser/meridian/ask.ts b/chrome/browser/resources/webui_browser/meridian/ask.ts
+index 821945a923..c86dd2fd54 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ask.ts
++++ b/chrome/browser/resources/webui_browser/meridian/ask.ts
+@@ -77,7 +77,7 @@ export interface AiChoice {
+ 
+ // What the panel offers before the first question.
+ export interface Starter {
+-  kind: 'focus'|'look'|'tune'|'setup';
++  kind: 'focus'|'look'|'summary'|'tune'|'setup';
+   label: string;
+   hint: string;
+ }
+@@ -170,6 +170,9 @@ export class MeridianAskElement extends CrLitElement {
+   protected accessor levels_: string[] = [];
+   protected accessor modelMenuOpen_: boolean = false;
+   private sessionId_: string = crypto.randomUUID();
++  // Launching the panel starts a new chat, except the first open after the
++  // browser started: that one shows the conversation a restart brought back.
++  private everOpened_ = false;
+   // The setup suggestion's one-shot text session ("chat-…"), while it runs:
+   // a system prompt stays on the text path even under Pi.
+   private textSession_: string = '';
+@@ -284,21 +287,61 @@ export class MeridianAskElement extends CrLitElement {
+   }
+ 
+   async toggle() {
+-    this.open = !this.open;
+     if (this.open) {
+-      const {ready, label, provider} = await this.handler_.getAiStatus();
+-      this.hasKey_ = ready;
+-      this.who_ = label;
+-      this.whoProvider_ = provider;
++      this.open = false;
++      return;
++    }
++    // Launching Ask starts a new chat (the X ends one too) — except the
++    // first open after the browser started, which shows the conversation a
++    // restart brought back; and not while a question waits or an answer
++    // streams.
++    // REVIEW-ME: I assume the restart's conversation should show only until
++    // the first close, and that the X may kill a streaming turn (as New chat
++    // does) — is that the intent?
++    const fresh = this.everOpened_ && !this.request_ && !this.busy_ &&
++        !!this.messages_.length;
++    await this.openPanel_(fresh);
++  }
++
++  // Opens the panel for a conversation that already exists (an assistant
++  // mission's reveal): what it shows is whatever the session holds, not a
++  // new chat.
++  async reveal() {
++    if (!this.open) {
++      await this.openPanel_(false);
++    }
++  }
++
++  private async openPanel_(fresh: boolean) {
++    this.everOpened_ = true;
++    this.open = true;
++    if (fresh) {
++      // The reset ends the session it names (the id moves on right after,
++      // in clearChat_); the old conversation leaves the panel before its
++      // first paint, and Pi's new_session lands before the session's
++      // records are asked for, or the old conversation would stream in and
++      // then go.
+       if (this.usingPi_()) {
+-        // The conversation, its history and its models: the panel's first
+-        // paint, from the session's process.
+-        void this.pi().open();
++        const done = this.pi().reset();
++        this.clearChat_();
++        await done;
++      } else {
++        void this.mojo().reset();
++        this.clearChat_();
+       }
+-      await this.refreshHost_();
+-      await this.updateComplete;
+-      this.shadowRoot.querySelector<HTMLTextAreaElement>('#input')?.focus();
+     }
++    const {ready, label, provider} = await this.handler_.getAiStatus();
++    this.hasKey_ = ready;
++    this.who_ = label;
++    this.whoProvider_ = provider;
++    if (this.usingPi_()) {
++      // The conversation, its history and its models: the panel's first
++      // paint, from the session's process.
++      void this.pi().open();
++    }
++    await this.refreshHost_();
++    await this.updateComplete;
++    this.shadowRoot.querySelector<HTMLTextAreaElement>('#input')?.focus();
+   }
+ 
+   override willUpdate(changed: PropertyValues<this>) {
+@@ -460,6 +503,11 @@ export class MeridianAskElement extends CrLitElement {
+         [];
+     return [
+       ...site,
++      {
++        kind: 'summary',
++        label: t('ask.starter_summary_label'),
++        hint: t('ask.starter_summary_hint'),
++      },
+       {
+         kind: 'tune',
+         label: t('ask.starter_tune_label'),
+@@ -482,6 +530,12 @@ export class MeridianAskElement extends CrLitElement {
+     }
+     if (kind === 'focus' || kind === 'look') {
+       this.makeBoost_(label, kind === 'focus' ? FOCUS_WISH : LOOK_WISH);
++    } else if (kind === 'summary') {
++      this.withPage_ = true;
++      this.ask_(label,
++                'Summarize the content of this page: what it is about and ' +
++                    'its main points, in a few short paragraphs. Answer in my ' +
++                    'browser language: ' + navigator.language + '.');
+     } else if (kind === 'tune') {
+       this.withPage_ = false;
+       this.ask_(label,
+@@ -867,6 +921,13 @@ export class MeridianAskElement extends CrLitElement {
+     } else {
+       void this.mojo().reset();
+     }
++    this.clearChat_();
++    this.refreshHost_();
++  }
++
++  // The chat is over: the panel's own state starts over. The backend is
++  // reset by the caller first, with the session id it is to end.
++  private clearChat_() {
+     this.sessionId_ = crypto.randomUUID();
+     this.mojo().setSession(this.sessionId_);
+     this.textSession_ = '';
+@@ -878,7 +939,6 @@ export class MeridianAskElement extends CrLitElement {
+     this.notice_ = '';
+     this.menuOpen_ = false;
+     this.modelMenuOpen_ = false;
+-    this.refreshHost_();
+   }
+ 
+   protected async onWhoClick_(e: Event) {
+@@ -977,6 +1037,17 @@ export class MeridianAskElement extends CrLitElement {
+ 
+   protected onCloseClick_() {
+     this.open = false;
++    // The X closes the panel and ends the chat with it; a question still
++    // waiting goes with its conversation, as New chat takes one.
++    if (!this.messages_.length && !this.busy_ && !this.request_) {
++      return;
++    }
++    if (this.usingPi_()) {
++      void this.pi().reset();
++    } else {
++      void this.mojo().reset();
++    }
++    this.clearChat_();
+   }
+ 
+   // The error's button: the fix, then the same question again.
+diff --git a/chrome/browser/resources/webui_browser/meridian/strings/en.ts b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
+index 7f4803af9d..96d4f278c9 100644
+--- a/chrome/browser/resources/webui_browser/meridian/strings/en.ts
++++ b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
+@@ -19,6 +19,8 @@ export const en: Record<string, Entry> = {
+   'ask.starter_focus_hint': 'Hides the clutter with a Boost. One click undoes it.',
+   'ask.starter_look_label': 'Give {host} a calmer look',
+   'ask.starter_look_hint': 'Softer colours and easier reading, as a Boost.',
++  'ask.starter_summary_label': 'Summarize this page',
++  'ask.starter_summary_hint': 'What the page says, in a few short paragraphs.',
+   'ask.starter_tune_label': 'What can I make my own in Meridian?',
+   'ask.starter_tune_hint': 'Themes, spaces, Boosts and shortcuts worth trying.',
+   'ask.starter_setup_label': 'Suggest a setup from what I use',
+diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
+index 4d4c6f486b..37b640ad7c 100644
+--- a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
++++ b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
+@@ -20,6 +20,9 @@ export const ru: Record<string, Entry> = {
+       'Прячет шум через Boost. Один клик возвращает как было.',
+   'ask.starter_look_label': 'Дать {host} более спокойный вид',
+   'ask.starter_look_hint': 'Цвета мягче и читать легче — как Boost.',
++  'ask.starter_summary_label': 'Пересказать содержимое страницы',
++  'ask.starter_summary_hint':
++      'О чём эта страница — в нескольких коротких абзацах.',
+   'ask.starter_tune_label': 'Что в Meridian можно сделать под себя?',
+   'ask.starter_tune_hint':
+       'Темы, Space, Boost и сочетания клавиш, которые стоит попробовать.',

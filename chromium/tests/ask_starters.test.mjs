@@ -77,6 +77,35 @@ test('Ask opens with suggestions; one click makes a Boost, explains it and can u
   } finally { await b.close(); site.close(); fs.rmSync(bin, { recursive: true, force: true }); }
 });
 
+// "Пересказать содержимое страницы" among the suggestions: the page itself goes with the
+// question, and the answer is asked for in the person's language. A stand-in `claude`, real
+// clicks.
+test('Ask: a suggestion retells the page, with the page and in the person\'s language', async () => {
+  const site = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<title>Kiwi news</title><article><h1>Kiwi news</h1><p>Kiwis grow on vines.</p></article>'); });
+  await new Promise((r) => site.listen(0, '127.0.0.1', r));
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-bin-'));
+  const log = fakeClaude(bin);
+  const b = await launch([`http://127.0.0.1:${site.address().port}/`], { args: [`--meridian-agents-path=${bin}`] });
+  const starter = (k) => `${AK}.querySelector('.starter[data-kind="${k}"]')`;
+  try {
+    await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
+    await b.eval(`app.$.tabstrip.handler_.getSettings().then(({settings}) => app.$.tabstrip.handler_.setSettings({...settings, aiProvider: 'claude-code', aiConsent: 'always'}))`);
+    await b.eval(`app.$.ask.toggle()`);
+    await b.waitFor(`!!${starter('summary')}`);
+    assert.match(await b.eval(`${starter('summary')}.textContent`), /Summarize this page/);
+    // One click: the question on screen is the suggestion's own words.
+    await b.click(starter('summary'));
+    await b.waitFor(`[...${AK}.querySelectorAll('.msg.user .bubble')].pop()?.textContent === 'Summarize this page'`);
+    await b.waitFor(`[...${AK}.querySelectorAll('.msg.assistant')].pop()?.textContent.includes('for work')`, 20000);
+    // What went out: the retell prompt, the page itself with it, and the
+    // answer asked for in the person's language.
+    const sent = fs.readdirSync(log).map((f) => fs.readFileSync(path.join(log, f), 'utf8')).find((s) => s.includes('Summarize the content of this page'));
+    assert.ok(sent, 'the retell prompt went out');
+    assert.match(sent, /Kiwis grow on vines/, 'the page itself goes along');
+    assert.match(sent, /Answer in my browser language/);
+  } finally { await b.close(); site.close(); fs.rmSync(bin, { recursive: true, force: true }); }
+});
+
 // The setup a suggestion describes, applied with one button: a preview first (nothing changes
 // until the click), then Undo. Only sites that were sent and new spaces count; the person's own
 // link rules stay as they are.
