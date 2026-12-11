@@ -1,0 +1,435 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Fri, 11 Dec 2026 13:46:19 +0300
+Subject: [PATCH 547/547] Meridian: opening Ask starts a new chat after a
+ restart too, and the + is back
+
+---
+ chrome/browser/meridian/ai/pi_sessions.cc     | 43 ++++++++++++-------
+ chrome/browser/meridian/ai/pi_sessions.h      | 22 ++++++----
+ chrome/browser/meridian/sidebar.mojom         |  6 ++-
+ chrome/browser/meridian/sidebar_handler.cc    |  4 +-
+ chrome/browser/meridian/sidebar_handler.h     |  2 +-
+ .../resources/webui_browser/meridian/ask.css  | 21 ---------
+ .../webui_browser/meridian/ask.html.ts        |  4 +-
+ .../resources/webui_browser/meridian/ask.ts   | 39 +++++++++--------
+ .../webui_browser/meridian/pi_chat_backend.ts |  8 ++--
+ 9 files changed, 76 insertions(+), 73 deletions(-)
+
+diff --git a/chrome/browser/meridian/ai/pi_sessions.cc b/chrome/browser/meridian/ai/pi_sessions.cc
+index e05e5b4660..0e3f5fbdff 100644
+--- a/chrome/browser/meridian/ai/pi_sessions.cc
++++ b/chrome/browser/meridian/ai/pi_sessions.cc
+@@ -74,7 +74,7 @@ void PiSessions::RemoveObserver(Observer* observer) {
+   observers_.RemoveObserver(observer);
+ }
+ 
+-void PiSessions::Open(const std::string& space_id,
++void PiSessions::Open(const std::string& space_id, bool fresh,
+                       base::OnceCallback<void(std::string error)> done) {
+ #if BUILDFLAG(IS_WIN)
+   std::move(done).Run("Pi in the sidebar is macOS only for now.");
+@@ -91,7 +91,9 @@ void PiSessions::Open(const std::string& space_id,
+   // Which account this space runs Pi as.
+   std::map<std::string, std::string> account_env =
+       AccountEnvForKind(profile_, space_id, "pi", nullptr);
+-  // Already running as this space's account: nothing to start.
++  // Already running as this space's account: nothing to start. Fresh is
++  // the panel's own doing then: it sends new_session itself, and an empty
++  // chat has nothing to start over — fresh only changes what a START resumes.
+   if (process_ && account_env_ == account_env) {
+     std::move(done).Run(std::string());
+     return;
+@@ -100,12 +102,12 @@ void PiSessions::Open(const std::string& space_id,
+   // one's, same conversation (OnExit picks the first waiting Open() up).
+   if (process_) {
+     relaunch_ = true;
+-    opening_.emplace_back(space_id, std::move(done));
++    opening_.push_back({space_id, fresh, std::move(done)});
+     process_->Stop();
+     return;
+   }
+   if (starting_ || relaunch_) {
+-    opening_.emplace_back(space_id, std::move(done));
++    opening_.push_back({space_id, fresh, std::move(done)});
+     return;
+   }
+   starting_ = true;
+@@ -114,25 +116,26 @@ void PiSessions::Open(const std::string& space_id,
+       mission::MissionControlFactory::GetForProfile(profile_);
+   if (!mission) {
+     starting_ = false;
+-    opening_.emplace_back(space_id, std::move(done));
++    opening_.push_back({space_id, fresh, std::move(done)});
+     FinishOpens("Mission Control isn’t available here.");
+     return;
+   }
+   // The node's token and socket need the event channel listening.
+   mission->WhenChannelReady(base::BindOnce(
+-      &PiSessions::OpenWhenReady, weak_factory_.GetWeakPtr(), space_id,
++      &PiSessions::OpenWhenReady, weak_factory_.GetWeakPtr(), space_id, fresh,
+       std::move(done)));
+ #endif  // BUILDFLAG(IS_WIN)
+ }
+ 
+ void PiSessions::OpenWhenReady(
+     const std::string& space_id,
++    bool fresh,
+     base::OnceCallback<void(std::string error)> done) {
+   mission::MissionControl* mission =
+       mission::MissionControlFactory::GetForProfile(profile_);
+   if (!mission) {
+     starting_ = false;
+-    opening_.emplace_back(space_id, std::move(done));
++    opening_.push_back({space_id, fresh, std::move(done)});
+     FinishOpens("Mission Control isn’t available here.");
+     return;
+   }
+@@ -157,10 +160,10 @@ void PiSessions::OpenWhenReady(
+   base::ThreadPool::PostTaskAndReplyWithResult(
+       FROM_HERE, kPrepareTraits,
+       base::BindOnce(&PiSessions::Prepare, profile_->GetPath(), chat_id_,
+-                     pi_session_id_, model ? *model : std::string(),
++                     pi_session_id_, fresh, model ? *model : std::string(),
+                      account_env_, std::move(env)),
+       base::BindOnce(&PiSessions::OnPrepared, weak_factory_.GetWeakPtr(),
+-                     space_id, std::move(done)));
++                     space_id, fresh, std::move(done)));
+ }
+ 
+ // static
+@@ -168,6 +171,7 @@ PiSessions::Prepared PiSessions::Prepare(
+     const base::FilePath& profile_path,
+     const std::string& chat_id,
+     const std::string& pi_session_id,
++    bool fresh,
+     const std::string& model,
+     std::map<std::string, std::string> account_env,
+     std::map<std::string, std::string> env) {
+@@ -210,7 +214,13 @@ PiSessions::Prepared PiSessions::Prepare(
+   }
+   ApplyAccountEnv(account_env, env);
+   out.argv = {cli, "--mode", "rpc", "-e", file.AsUTF8Unsafe()};
+-  if (!pi_session_id.empty()) {
++  // Fresh begins a conversation of its own: an id nothing has recorded
++  // under, so a stored session's records (the same folder) are not picked up
++  // with it — not resumed either.
++  if (fresh) {
++    out.argv.push_back("--session-id");
++    out.argv.push_back(base::Uuid::GenerateRandomV4().AsLowercaseString());
++  } else if (!pi_session_id.empty()) {
+     out.argv.push_back("--session");
+     out.argv.push_back(pi_session_id);
+   } else {
+@@ -233,13 +243,14 @@ PiSessions::Prepared PiSessions::Prepare(
+ 
+ void PiSessions::OnPrepared(
+     const std::string& space_id,
++    bool fresh,
+     base::OnceCallback<void(std::string error)> done,
+     Prepared prepared) {
+   starting_ = false;
+   // This Open() and any queued behind it all finish here: the callback
+   // must run on every path below, or Mojo treats the unanswered response
+   // as an interface error and closes the whole pipe.
+-  opening_.emplace_back(space_id, std::move(done));
++  opening_.push_back({space_id, fresh, std::move(done)});
+   mission::MissionControl* mission =
+       mission::MissionControlFactory::GetForProfile(profile_);
+   if (!prepared.error.empty()) {
+@@ -279,7 +290,8 @@ void PiSessions::FinishOpens(std::string error) {
+   // started for: a waiter for another space's account drives Open() again,
+   // as a direct call would (stop, restart), so every asker is answered on
+   // its own account and the last asker's account is the one left running.
+-  for (auto& [space, done] : std::exchange(opening_, {})) {
++  for (auto& waiter : std::exchange(opening_, {})) {
++    auto& [space, fresh, done] = waiter;
+     if (!error.empty()) {
+       std::move(done).Run(error);
+       continue;
+@@ -291,7 +303,7 @@ void PiSessions::FinishOpens(std::string error) {
+       std::move(done).Run(std::string());
+       continue;
+     }
+-    Open(space, std::move(done));
++    Open(space, fresh, std::move(done));
+   }
+ }
+ 
+@@ -299,6 +311,7 @@ void PiSessions::Chat(const std::string& space_id,
+                       std::string message,
+                       AiService::EventCallback events) {
+   Open(space_id,
++       /*fresh=*/false,
+        base::BindOnce(
+            [](base::WeakPtr<PiSessions> self, std::string message,
+               AiService::EventCallback events, std::string error) {
+@@ -388,9 +401,9 @@ void PiSessions::OnExit(int32_t code, std::string stderr_tail) {
+   // conversation it already has, with the first Open() that asked.
+   if (relaunch_ && !opening_.empty()) {
+     relaunch_ = false;
+-    auto [space, done] = std::move(opening_.front());
++    auto [space, fresh, done] = std::move(opening_.front());
+     opening_.erase(opening_.begin());
+-    Open(space, std::move(done));
++    Open(space, fresh, std::move(done));
+   } else {
+     relaunch_ = false;
+   }
+diff --git a/chrome/browser/meridian/ai/pi_sessions.h b/chrome/browser/meridian/ai/pi_sessions.h
+index cb4cc96942..42b129c5f1 100644
+--- a/chrome/browser/meridian/ai/pi_sessions.h
++++ b/chrome/browser/meridian/ai/pi_sessions.h
+@@ -50,8 +50,9 @@ class PiSessions {
+   void RemoveObserver(Observer* observer);
+   bool running() const { return process_ != nullptr; }
+   // Starts Pi unless it already runs as this space's account; `done` gets ""
+-  // or why not.
+-  void Open(const std::string& space_id,
++  // or why not. `fresh`: a launch that starts a new chat — a cold start does
++  // not resume the stored conversation, but begins one of its own.
++  void Open(const std::string& space_id, bool fresh,
+             base::OnceCallback<void(std::string error)> done);
+   // One turn: `message` as a `prompt` command. `events` gets "error" when Pi
+   // can't start.
+@@ -77,17 +78,18 @@ class PiSessions {
+   };
+ 
+   // Open() once the Mission Control channel listens (RegisterTerminal then).
+-  void OpenWhenReady(const std::string& space_id,
++  void OpenWhenReady(const std::string& space_id, bool fresh,
+                      base::OnceCallback<void(std::string error)> done);
+   // The blocking half (the CLI, the login environment, the files); the reply
+   // starts the process.
+   static Prepared Prepare(const base::FilePath& profile_path,
+                           const std::string& chat_id,
+                           const std::string& pi_session_id,
++                          bool fresh,
+                           const std::string& model,
+                           std::map<std::string, std::string> account_env,
+                           std::map<std::string, std::string> env);
+-  void OnPrepared(const std::string& space_id,
++  void OnPrepared(const std::string& space_id, bool fresh,
+                   base::OnceCallback<void(std::string error)> done,
+                   Prepared prepared);
+   // Every Open() waiting for a start in flight: each is told `error`, or
+@@ -114,10 +116,14 @@ class PiSessions {
+   bool starting_ = false;
+   // The process was stopped to start it again (another space's account).
+   bool relaunch_ = false;
+-  // Open() calls waiting for a start or a restart.
+-  std::vector<std::pair<std::string,
+-                        base::OnceCallback<void(std::string error)>>>
+-      opening_;
++  // Open() calls waiting for a start or a restart: each with whether it
++  // asked for a fresh conversation.
++  struct OpenWaiter {
++    std::string space;
++    bool fresh;
++    base::OnceCallback<void(std::string error)> done;
++  };
++  std::vector<OpenWaiter> opening_;
+   // "turn-<n>" prompt ids, "state-<n>" get_state ids.
+   int turn_ = 0;
+   int state_seq_ = 0;
+diff --git a/chrome/browser/meridian/sidebar.mojom b/chrome/browser/meridian/sidebar.mojom
+index dfb80c0228..11528c0eb3 100644
+--- a/chrome/browser/meridian/sidebar.mojom
++++ b/chrome/browser/meridian/sidebar.mojom
+@@ -1117,8 +1117,10 @@ interface SidebarHandler {
+   AiStop(string session_id);
+   AiReset(string session_id);
+   // The Ask panel's Pi: start it (unless it already runs as this space's
+-  // account), and a line for it (a JSON record; send only when it runs).
+-  PiSessionOpen() => (bool ok, string error);
++  // account; `fresh` — a launch that starts a new chat, so a cold start
++  // does not resume the stored conversation), and a line for it (a JSON
++  // record; send only when it runs).
++  PiSessionOpen(bool fresh) => (bool ok, string error);
+   PiSessionSend(string line);
+   // Can anything answer, and who ("Claude", "Ollama"…): the provider id
+   // too ("api", "pi"…, "" when nothing is set up), for the Ask panel's
+diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
+index cc64192828..5bc6236d9d 100644
+--- a/chrome/browser/meridian/sidebar_handler.cc
++++ b/chrome/browser/meridian/sidebar_handler.cc
+@@ -2677,14 +2677,14 @@ void SidebarHandler::AiReset(const std::string& session_id) {
+   }
+ }
+ 
+-void SidebarHandler::PiSessionOpen(PiSessionOpenCallback callback) {
++void SidebarHandler::PiSessionOpen(bool fresh, PiSessionOpenCallback callback) {
+   AiService* ai = AiServiceFactory::GetForProfile(browser_->GetProfile());
+   if (!ai) {
+     std::move(callback).Run(false, "AI isn’t available in a private window.");
+     return;
+   }
+   // The space the panel is in picks the account Pi runs as.
+-  ai->pi().Open(service_->active_space_id(),
++  ai->pi().Open(service_->active_space_id(), fresh,
+                 base::BindOnce(
+                     [](PiSessionOpenCallback callback, std::string error) {
+                       std::move(callback).Run(error.empty(), error);
+diff --git a/chrome/browser/meridian/sidebar_handler.h b/chrome/browser/meridian/sidebar_handler.h
+index 88fad35dfe..f04976449b 100644
+--- a/chrome/browser/meridian/sidebar_handler.h
++++ b/chrome/browser/meridian/sidebar_handler.h
+@@ -362,7 +362,7 @@ class SidebarHandler : public mojom::SidebarHandler,
+               bool with_page) override;
+   void AiStop(const std::string& session_id) override;
+   void AiReset(const std::string& session_id) override;
+-  void PiSessionOpen(PiSessionOpenCallback callback) override;
++  void PiSessionOpen(bool fresh, PiSessionOpenCallback callback) override;
+   void PiSessionSend(const std::string& line) override;
+   void GetAiStatus(GetAiStatusCallback callback) override;
+   void GetAiProviders(bool fresh, GetAiProvidersCallback callback) override;
+diff --git a/chrome/browser/resources/webui_browser/meridian/ask.css b/chrome/browser/resources/webui_browser/meridian/ask.css
+index 7885523dd1..876db05f4b 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ask.css
++++ b/chrome/browser/resources/webui_browser/meridian/ask.css
+@@ -493,27 +493,6 @@ button.who:hover {
+   margin-top: 4px;
+ }
+ 
+-/* The chat's own "New chat", in words (09.12: a bare + went unseen). Only
+-   once there is something to start over from. */
+-.new-chat {
+-  display: inline-flex;
+-  align-items: center;
+-  gap: 4px;
+-  height: 24px;
+-  padding: 0 8px;
+-  border: 0;
+-  border-radius: 6px;
+-  background: color-mix(in srgb, var(--meridian-text, #1d1d22) 7%, transparent);
+-  color: inherit;
+-  font: inherit;
+-  font-size: 12px;
+-  cursor: default;
+-}
+-
+-.new-chat:hover {
+-  background: color-mix(in srgb, var(--meridian-text, #1d1d22) 12%, transparent);
+-}
+-
+ /* Pi's model: a menu beside who answers, in the header. */
+ .model-wrap {
+   position: relative;
+diff --git a/chrome/browser/resources/webui_browser/meridian/ask.html.ts b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
+index 2994425fb4..f4e2446e99 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ask.html.ts
++++ b/chrome/browser/resources/webui_browser/meridian/ask.html.ts
+@@ -54,9 +54,9 @@ export function getHtml(this: MeridianAskElement) {
+       </span>` : ''}
+     <div class="grow"></div>
+     ${this.messages_.length ? html`
+-      <button id="new" class="new-chat"
++      <button id="new" class="icon-btn"
+           title="${t('ask.new_chat')}${keyText(' (⌘K)')}"
+-          @click="${this.onNewClick_}">${icon('plus', 13)} ${t('ask.new_chat')}</button>`
++          @click="${this.onNewClick_}">${icon('plus', 15)}</button>`
+         : ''}
+     <button id="close" class="icon-btn" title="${t('ask.close')}${keyText(' (⌘J)')}"
+         @click="${this.onCloseClick_}">${icon('x', 15)}</button>
+diff --git a/chrome/browser/resources/webui_browser/meridian/ask.ts b/chrome/browser/resources/webui_browser/meridian/ask.ts
+index 501e7b4766..86f604159d 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ask.ts
++++ b/chrome/browser/resources/webui_browser/meridian/ask.ts
+@@ -207,8 +207,6 @@ export class MeridianAskElement extends CrLitElement {
+   private tab_: string = '';
+   private site_: string = '';
+   // Launching the panel starts a new chat, except the first open after the
+-  // browser started: that one shows the conversation a restart brought back.
+-  private everOpened_ = false;
+   // The setup suggestion's one-shot text session ("chat-…"), while it runs:
+   // a system prompt stays on the text path even under Pi.
+   private textSession_: string = '';
+@@ -332,15 +330,13 @@ export class MeridianAskElement extends CrLitElement {
+       this.open = false;
+       return;
+     }
+-    // Launching Ask starts a new chat (the X ends one too) — except the
+-    // first open after the browser started, which shows the conversation a
+-    // restart brought back; and not while a question waits or an answer
+-    // streams.
+-    // REVIEW-ME: I assume the restart's conversation should show only until
+-    // the first close, and that the X may kill a streaming turn (as New chat
+-    // does) — is that the intent?
+-    const fresh = this.everOpened_ && !this.request_ && !this.busy_ &&
+-        !!this.messages_.length;
++    // Launching Ask starts a new chat (the X ends one too) — not while a
++    // question waits or an answer streams. A restart's conversation is not
++    // resumed either: the launch opens onto the start screen.
++    // REVIEW-ME: I assume a question that opens the panel itself (askNow, an
++    // extension's ask) should start a new chat after a restart too — it rides
++    // this fresh — not resume the stored conversation; is that right?
++    const fresh = !this.request_ && !this.busy_;
+     await this.openPanel_(fresh);
+   }
+ 
+@@ -354,20 +350,25 @@ export class MeridianAskElement extends CrLitElement {
+   }
+ 
+   private async openPanel_(fresh: boolean) {
+-    this.everOpened_ = true;
+     this.open = true;
+     if (fresh) {
+       // The reset ends the session it names (the id moves on right after,
+       // in clearChat_); the old conversation leaves the panel before its
+       // first paint, and Pi's new_session lands before the session's
+       // records are asked for, or the old conversation would stream in and
+-      // then go.
+-      if (this.usingPi_()) {
+-        const done = this.pi().reset();
+-        this.clearChat_();
+-        await done;
++      // then go. After a restart the panel holds no messages: `fresh` goes
++      // to the open below instead, so a cold start does not resume the
++      // stored conversation.
++      if (this.messages_.length) {
++        if (this.usingPi_()) {
++          const done = this.pi().reset();
++          this.clearChat_();
++          await done;
++        } else {
++          void this.mojo().reset();
++          this.clearChat_();
++        }
+       } else {
+-        void this.mojo().reset();
+         this.clearChat_();
+       }
+     }
+@@ -378,7 +379,7 @@ export class MeridianAskElement extends CrLitElement {
+     if (this.usingPi_()) {
+       // The conversation, its history and its models: the panel's first
+       // paint, from the session's process.
+-      void this.pi().open();
++      void this.pi().open(fresh);
+     }
+     await this.refreshHost_();
+     await this.updateComplete;
+diff --git a/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts b/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts
+index 96cddeba4b..3970954811 100644
+--- a/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts
++++ b/chrome/browser/resources/webui_browser/meridian/pi_chat_backend.ts
+@@ -89,12 +89,14 @@ export class PiChatBackend implements ChatBackend {
+   }
+ 
+   // Starts the process (or finds it running) and asks for the state, the
+-  // history and the models: the panel's first paint. "" or the error.
+-  async open(): Promise<string> {
++  // history and the models: the panel's first paint. `fresh`: a launch that
++  // starts a new chat — a cold start does not resume the stored conversation,
++  // but begins one of its own. "" or the error.
++  async open(fresh: boolean = false): Promise<string> {
+     let ok = false;
+     let error = '';
+     try {
+-      ({ok, error} = await this.handler_.piSessionOpen());
++      ({ok, error} = await this.handler_.piSessionOpen(fresh));
+     } catch {
+       error = 'Pi didn’t answer.';
+     }

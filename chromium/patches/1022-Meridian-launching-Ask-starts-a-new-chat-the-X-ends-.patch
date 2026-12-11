@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Meridian <meridian@localhost>
 Date: Thu, 10 Dec 2026 16:33:43 +0300
-Subject: [PATCH 543/545] Meridian: launching Ask starts a new chat, the X ends
+Subject: [PATCH 543/547] Meridian: launching Ask starts a new chat, the X ends
  it, and a starter retells the page
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8

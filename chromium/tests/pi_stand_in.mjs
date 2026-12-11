@@ -58,13 +58,20 @@ const MODELS = [
   {id: 'qwen3.6-35b-a3b', name: 'qwen3.6-35b-a3b', provider: 'homelab', reasoning: false},
 ];
 let model = MODELS[0];
-// The session the browser asks for: --session-id on the first start (the chat's
-// uuid), --session on a resume. In a file, so a restart keeps the id — and the
-// session the browser reports in get_state stays the one it asked for.
+// The session the browser asks for: --session-id is a new conversation with
+// that id (the first start's chat uuid, or a launch that starts a new chat);
+// --session resumes the one that id names. In a file, so a restart keeps the
+// id — and the session the browser reports in get_state stays the one it
+// asked for.
 let sid = 'ses_1';
 if (args.includes('--session-id')) sid = args[args.indexOf('--session-id') + 1];
 else if (args.includes('--session')) sid = args[args.indexOf('--session') + 1];
-if (!fs.existsSync(jf('session_id'))) fs.writeFileSync(jf('session_id'), sid);
+if (args.includes('--session-id') || !fs.existsSync(jf('session_id'))) {
+  fs.writeFileSync(jf('session_id'), sid);
+  // A conversation begun with an id of its own: its records start empty,
+  // whatever an earlier session in this folder recorded.
+  if (args.includes('--session-id')) writeJ('messages.json', []);
+}
 const sessionId = () => fs.readFileSync(jf('session_id'), 'utf8');
 let messages = readJ('messages.json', []);
 let streaming = false;

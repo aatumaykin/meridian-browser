@@ -1,7 +1,7 @@
 // Ask (⌘J) keeps a chat per tab and per site (09.12, a user's report: a chat asked on one site went on
 // answering about it after the tab moved on to another, and a new chat was a bare "+"). Another tab:
 // the chat steps aside and comes back with its tab. Another site in the same tab: the chat ends and the
-// panel closes; ⌘J there is a new chat. "New chat" is in words, and ⌘K in the panel starts one.
+// panel closes; ⌘J there is a new chat. New chat is a bare +, and ⌘K in the panel starts one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ const AC = 'app.$.aiConsent.shadowRoot';
 const H = 'app.$.tabstrip.handler_';
 const NO_CLI = process.platform === 'win32' && 'the stand-in Claude Code CLI runs on macOS only for now';
 
-test('Ask: a chat per tab and site; another site ends it; New chat in words and ⌘K', { skip: NO_CLI }, async () => {
+test('Ask: a chat per tab and site; another site ends it; New chat is a bare + and ⌘K', { skip: NO_CLI }, async () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-e2e-bin-'));
   standIn(bin, 'claude', `if (process.argv[2] === 'auth') { console.log(JSON.stringify({ loggedIn: true })); process.exit(0); }
 process.stdin.resume(); process.stdin.on('end', () => {
@@ -44,7 +44,7 @@ process.stdin.resume(); process.stdin.on('end', () => {
     await b.waitFor(`app.$.aiConsent.open`);
     await b.click(`${AC}.getElementById('always')`);
     await b.waitFor(`[...${AK}.querySelectorAll('.msg.assistant')].pop()?.textContent.includes('An answer')`, 15000);
-    assert.match(await b.eval(`${AK}.getElementById('new').textContent`), /New chat/);
+    assert.equal((await b.eval(`${AK}.getElementById('new').textContent`)).trim(), '', 'New chat is a bare +');
     assert.match(await b.eval(`${AK}.getElementById('new').title`), /⌘K|Ctrl\+K/);
 
     // Another tab: the panel steps aside; back: the same chat, open.

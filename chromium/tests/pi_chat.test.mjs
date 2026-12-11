@@ -45,7 +45,7 @@ test('Pi in Ask: one process per profile, with the browser tools and a Mission C
       `--meridian-agent-home=${home}`, `--meridian-test-login-env=PI_CODING_AGENT_DIR=${piDir}`, '--meridian-no-notify'] });
   try {
     await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
-    assert.deepEqual(await b.eval(`${H}.piSessionOpen().then(({ok, error}) => [ok, error])`), [true, '']);
+    assert.deepEqual(await b.eval(`${H}.piSessionOpen(false).then(({ok, error}) => [ok, error])`), [true, '']);
     await until(() => fs.existsSync(path.join(log, '1.stdin')), (v) => v);
     const args = argsOf(log, 1);
     assert.equal(at(args, '--mode'), 'rpc');
@@ -75,7 +75,7 @@ test('Pi in Ask: one process per profile, with the browser tools and a Mission C
     assert.equal(node.label, 'Pi');
     assert.equal(node.kind, 'session');
     // Open again: the same process.
-    await b.eval(`${H}.piSessionOpen()`);
+    await b.eval(`${H}.piSessionOpen(false)`);
     await sleep(700);
     assert.ok(!fs.existsSync(path.join(log, '2.args')));
     // A command from the page reaches Pi.
@@ -135,7 +135,7 @@ test('Pi in Ask: two spaces asking at once are each served on their own account'
     await b.eval(`${H}.setSpaceAiAccount(${JSON.stringify(personal)}, 'pi', ${JSON.stringify(await idOf('Personal'))})`);
     await b.eval(`${H}.setSpaceAiAccount(${JSON.stringify(work)}, 'pi', ${JSON.stringify(await idOf('Work'))})`);
     // The first space's ask: the process runs the default account.
-    assert.deepEqual(await b.eval(`${H}.piSessionOpen().then(({ok, error}) => [ok, error])`), [true, '']);
+    assert.deepEqual(await b.eval(`${H}.piSessionOpen(false).then(({ok, error}) => [ok, error])`), [true, '']);
     await until(() => fs.existsSync(path.join(log, '1.env')), (v) => v);
     assert.equal(JSON.parse(read(log, '1.env')).PI_CODING_AGENT_DIR, piDir);
     // Personal asks, and Work asks again before Personal's restart is through. The state waits
@@ -143,10 +143,10 @@ test('Pi in Ask: two spaces asking at once are each served on their own account'
     // before its ask, not just sent.
     await b.eval(`${H}.activateSpace(${JSON.stringify(personal)})`);
     await b.waitFor(`${H}.getState().then((r) => r.state.activeSpaceId === ${JSON.stringify(personal)})`);
-    const personalAsk = b.eval(`${H}.piSessionOpen().then(({ok, error}) => [ok, error])`);
+    const personalAsk = b.eval(`${H}.piSessionOpen(false).then(({ok, error}) => [ok, error])`);
     await b.eval(`${H}.activateSpace(${JSON.stringify(work)})`);
     await b.waitFor(`${H}.getState().then((r) => r.state.activeSpaceId === ${JSON.stringify(work)})`);
-    const workAsk = b.eval(`${H}.piSessionOpen().then(({ok, error}) => [ok, error])`);
+    const workAsk = b.eval(`${H}.piSessionOpen(false).then(({ok, error}) => [ok, error])`);
     assert.deepEqual(await personalAsk, [true, ''], 'Personal was served, not answered with Work\'s result');
     assert.deepEqual(await workAsk, [true, ''], 'Work was served on its own account');
     // The last asker's account is the one left running. (The starts are keyed by account, not
@@ -284,7 +284,7 @@ test('Pi in Ask: streaming text, a tool card, the question answered over the pag
   }
 });
 
-test('Pi in Ask: the conversation comes back after a restart, on the same session', async () => {
+test('Pi in Ask: a restart opens onto the start screen, a new session', async () => {
   let { b, log, profile, args, bin, home } = await askSession({ keep: true });
   try {
     await send(b, 'remember this');
@@ -295,10 +295,28 @@ test('Pi in Ask: the conversation comes back after a restart, on the same sessio
     b = await launch(['about:blank'], { profile, args });
     await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length >= 1`);
     await b.eval(`app.$.ask.toggle()`);
-    await b.waitFor(`${AK}.querySelectorAll('.msg.user').length === 1 && ${lastAnswer}?.includes('remember this')`, 15000);
+    // A launch starts a new chat: the start screen, not the conversation a
+    // restart could bring back. The ask for the records has to land first,
+    // and then the panel has to stay empty — the settled state, not a blank
+    // moment before the old chat streams in.
+    await until(() => fs.existsSync(path.join(log, '2.stdin')) &&
+        read(log, '2.stdin').includes('"get_messages"'), (v) => v);
+    await until(async () => {
+      if ((await b.eval(`${AK}.querySelectorAll('.msg.user').length`)) !== 0) return false;
+      await sleep(500);
+      return (await b.eval(`${AK}.querySelectorAll('.msg.user').length`)) === 0;
+    }, (v) => v);
     const args2 = argsOf(log, 2);
-    assert.equal(at(args2, '--session'), first, 'the stand-in kept its id');
-    assert.ok(!args2.includes('--session-id'), 'a resume, not a new conversation');
+    assert.ok(args2.includes('--session-id') && !args2.includes('--session'),
+        'a new conversation, not a resume of the one before the restart');
+    assert.notEqual(at(args2, '--session-id'), first);
+    // The new conversation answers; the old one is not in it.
+    await send(b, 'fresh start');
+    // The run's send consent went with the browser that quit: the sheet opens
+    // again on the first send of this one.
+    await consent(b);
+    await b.waitFor(`${lastAnswer}?.includes('fresh start')`, 15000);
+    assert.equal(await b.eval(`${AK}.querySelectorAll('.msg.user').length`), 1);
   } finally {
     await b.close();
     fs.rmSync(bin, { recursive: true, force: true });
@@ -307,13 +325,12 @@ test('Pi in Ask: the conversation comes back after a restart, on the same sessio
   }
 });
 
-test('Pi in Ask: New chat starts a fresh Pi session and that is what a restart resumes', async () => {
-  let { b, log, profile, args, bin, home } = await askSession({ keep: true });
+test('Pi in Ask: New chat starts a fresh Pi session', async () => {
+  const { b, log, bin, home } = await askSession();
   try {
     await send(b, 'one');
     await consent(b);
     await b.waitFor(`${lastAnswer}?.includes('one')`, 15000);
-    const before = at(argsOf(log, 1), '--session-id');
     await b.click(`${AK}.getElementById('new')`);
     await b.waitFor(`!${AK}.querySelector('.msg.user')`);
     // The clear and the new_session go out together; the stand-in's log
@@ -322,17 +339,10 @@ test('Pi in Ask: New chat starts a fresh Pi session and that is what a restart r
     assert.match(read(log, '1.stdin'), /"type":"new_session"/);
     await send(b, 'two');
     await b.waitFor(`${lastAnswer}?.includes('two')`, 15000);
-    await b.quit();
-    b = await launch(['about:blank'], { profile, args });
-    await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length >= 1`);
-    await b.eval(`app.$.ask.toggle()`);
-    await b.waitFor(`${lastAnswer}?.includes('two') && ${AK}.querySelectorAll('.msg.user').length === 1`, 15000);
-    assert.notEqual(at(argsOf(log, 2), '--session'), before);
   } finally {
     await b.close();
     fs.rmSync(bin, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });
-    fs.rmSync(profile, { recursive: true, force: true });
   }
 });
 

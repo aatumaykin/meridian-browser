@@ -1,7 +1,7 @@
 // Ask (⌘J) starts a new chat (a user's report: every launch showed the old
-// conversation again), and the X ends the chat with the panel; the one thing
-// that survives a launch is the conversation a restart brought back, and only
-// until the person has seen it. The stand-in Pi, real clicks.
+// conversation again), and the X ends the chat with the panel; after a
+// restart too the launch opens onto the start screen (11.12: the person
+// asked for it). The stand-in Pi, real clicks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -87,7 +87,7 @@ test('Ask: a launch starts a new chat; the X closes the panel and ends the chat'
   }
 });
 
-test('Ask: the conversation a restart brought back is shown once, then the X ends it too', async () => {
+test('Ask: after a restart too the launch opens onto the start screen; the X ends the chat', async () => {
   let { b, log, profile, args, bin, home } = await askSession({ keep: true });
   try {
     await send(b, 'remember this');
@@ -96,13 +96,27 @@ test('Ask: the conversation a restart brought back is shown once, then the X end
     await b.quit();
     b = await launch(['about:blank'], { profile, args });
     await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length >= 1`);
-    // The first launch after the restart shows the conversation back (the
-    // session a restart can resume); the new-chat rule does not sweep it away
-    // before the person has seen it.
+    // The first launch after the restart opens onto the start screen: a new
+    // chat, not the conversation the restart could bring back. The ask for
+    // the records has to land, and the panel stay empty — the settled state,
+    // not a blank moment before the old chat streams in.
     await b.eval(`app.$.tabstrip.runCommand(${ASK}, 0)`);
-    await b.waitFor(`${users} === 1 && ${lastAnswer}?.includes('remember this')`, 15000);
+    await b.waitFor(`app.$.ask.open`);
+    await until(() => fs.existsSync(path.join(log, '2.stdin')) &&
+        read(log, '2.stdin').includes('"get_messages"'), (v) => v);
+    await until(async () => {
+      if ((await b.eval(users)) !== 0) return false;
+      await sleep(500);
+      return (await b.eval(users)) === 0;
+    }, (v) => v);
+    assert.ok(await b.eval(`!!${AK}.querySelector('.starter')`), 'suggestions, not the old conversation');
     await b.waitFor(`!app.shadowRoot.getElementById('missionToast')`, 6000);
-    // The X: the restored conversation ends like any other.
+    // A question in this chat is answered (the run's send consent went with
+    // the browser that quit: the sheet opens again on the first send); the X
+    // ends the chat like any other.
+    await send(b, 'fresh start');
+    await consent(b);
+    await b.waitFor(`${lastAnswer}?.includes('fresh start')`, 15000);
     await b.click(`${AK}.getElementById('close')`);
     await b.waitFor(`!app.$.ask.open`);
     await until(() => read(log, '2.stdin'), (s) => /"type":"new_session"/.test(s));

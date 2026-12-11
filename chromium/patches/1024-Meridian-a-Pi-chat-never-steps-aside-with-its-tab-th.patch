@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Meridian <meridian@localhost>
+Date: Thu, 10 Dec 2026 19:48:04 +0300
+Subject: [PATCH 546/547] =?UTF-8?q?Meridian:=20a=20Pi=20chat=20never=20ste?=
+ =?UTF-8?q?ps=20aside=20with=20its=20tab=20=E2=80=94=20the=20conversation?=
+ =?UTF-8?q?=20is=20the=20profile's?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The 1.7.2 refresh merged 0517's per-tab/per-site chats with the Pi
+session by parking Pi chats with their tabs; but Pi's conversation is
+the profile's one, so the parked "chats" were snapshots of the same
+conversation. Now a tab switch (or a site change) leaves the Pi panel
+exactly as it is: nothing parks, nothing comes back, the stream goes
+on. A text chat keeps 0517's model whole, and a Pi stream left over
+from before the chat switched to a text AI is detached when a text
+chat parks, so it cannot land in the tabs' chats. The 1023 REVIEW-ME
+(per-tab parking for Pi?) is answered and gone; a new one asks about
+the site change.
+---
+ .../resources/webui_browser/meridian/ask.ts   | 43 ++++++++++++-------
+ 1 file changed, 27 insertions(+), 16 deletions(-)
+
+diff --git a/chrome/browser/resources/webui_browser/meridian/ask.ts b/chrome/browser/resources/webui_browser/meridian/ask.ts
+index 741606425c..501e7b4766 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ask.ts
++++ b/chrome/browser/resources/webui_browser/meridian/ask.ts
+@@ -480,10 +480,22 @@ export class MeridianAskElement extends CrLitElement {
+   // The active tab and the URL it shows (app.ts, on every change). Another
+   // tab: this tab's chat steps aside and that tab's comes back (open again
+   // if it was). Another site in this tab: the chat ends and the panel
+-  // closes; ⌘J there starts a new one about that site.
++  // closes; ⌘J there starts a new one about that site. Pi's conversation
++  // is the profile's one, not a tab's: it never steps aside.
+   setPage(tab: string, url: string) {
+     const site = chatSite(url);
+     if (tab !== this.tab_) {
++      if (this.usingPi_()) {
++        // The panel keeps the profile's conversation whatever tab shows:
++        // nothing parks, nothing comes back. The tab itself is still noted,
++        // for when a text chat (which does belong to its tab) takes over.
++        this.tab_ = tab;
++        this.site_ = site;
++        if (site) {
++          this.refreshHost_();
++        }
++        return;
++      }
+       if (this.tab_ && (this.messages_.length || this.open)) {
+         this.tabChats_.set(this.tab_, this.saveChat_());
+         while (this.tabChats_.size > MAX_TAB_CHATS) {
+@@ -495,13 +507,9 @@ export class MeridianAskElement extends CrLitElement {
+         this.handler_.aiReset(this.sessionId_);
+       }
+       this.tab_ = tab;
+-      // The Pi conversation lives in its process: the chat parked with the
+-      // tab keeps only what it showed, and re-attaches (history and all)
+-      // when the tab is back.
+-      // REVIEW-ME: I assume re-attaching by re-fetching the session's
+-      // messages loses nothing for a parked Pi chat — but two tabs' Pi
+-      // chats are the same profile-wide conversation, so is per-tab
+-      // parking the right model for Pi at all?
++      // A Pi stream still running from before this chat switched to a text
++      // AI must not land in the tabs' chats: the Pi side goes off until
++      // the person asks Pi again.
+       this.pi_?.dispose();
+       this.pi_ = undefined;
+       const back = this.tabChats_.get(tab);
+@@ -509,9 +517,6 @@ export class MeridianAskElement extends CrLitElement {
+       if (back && (!site || back.site === site)) {
+         this.loadChat_(back);
+         this.open = back.open;
+-        if (this.usingPi_()) {
+-          void this.pi().open();
+-        }
+       } else {
+         if (back) {
+           this.handler_.aiReset(back.sessionId);
+@@ -533,13 +538,19 @@ export class MeridianAskElement extends CrLitElement {
+     if (!site || site === this.site_) {
+       return;
+     }
++    if (this.usingPi_()) {
++      // The conversation goes on across sites: a turn's page is the one it
++      // was sent on (withPage_), not a site the chat belongs to.
++      // REVIEW-ME: I assume a site change should not end a Pi conversation
++      // or close the panel, the way it ends a text chat — or should the
++      // panel still close on another site, keeping the conversation?
++      this.site_ = site;
++      this.refreshHost_();
++      return;
++    }
+     if (this.site_ && (this.messages_.length || this.open)) {
+       if (this.busy_) {
+-        if (this.usingPi_()) {
+-          this.pi().stop();
+-        } else {
+-          this.mojo().stop();
+-        }
++        this.mojo().stop();
+       }
+       this.freshChat_();
+       this.open = false;
