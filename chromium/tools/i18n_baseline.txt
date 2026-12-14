@@ -8,6 +8,7 @@ chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} +URL +Folder {…} {…}
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	Edit Move Delete
 chrome/browser/resources/webui_browser/meridian/agent_asks.html.ts	text	Always allow saves: {…}
+chrome/browser/resources/webui_browser/meridian/agent.html.ts	text	{…} Stop
 chrome/browser/resources/webui_browser/meridian/command_bar.html.ts	text	{…} {…} !bang ↵
 chrome/browser/resources/webui_browser/meridian/library.html.ts	text	https://{…}/
 chrome/browser/resources/webui_browser/meridian/mission.html.ts	text	Allow for this session adds: {…}
@@ -20,5 +21,6 @@ chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	{…} {…
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	{…} {…} {…} {…} {…} Import from another browser Chrome, Edge, Yandex, Brave, Firefox, Safari and others: bo…
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	Only {…}. They don’t sync to Google
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	Только {…}: в Google и на другие
+chrome/browser/resources/webui_browser/meridian/tab_row.html.ts	text	Opened by {…}
 chrome/browser/resources/webui_browser/meridian/try_claude.html.ts	text	{…} {…} {…} Enter {…} {…} . {…} {…} {…}
 chrome/browser/resources/webui_browser/tab_strip/tab_strip.html.ts	text	{…} $i18n{tooltipNewTab}
