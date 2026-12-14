@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Meridian <meridian@localhost>
 Date: Thu, 10 Dec 2026 16:33:43 +0300
-Subject: [PATCH 543/547] Meridian: launching Ask starts a new chat, the X ends
+Subject: [PATCH 556/560] Meridian: launching Ask starts a new chat, the X ends
  it, and a starter retells the page
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -28,10 +28,10 @@ with the question, and the answer is asked for in the person's language.
  4 files changed, 107 insertions(+), 29 deletions(-)
 
 diff --git a/chrome/browser/resources/webui_browser/app.ts b/chrome/browser/resources/webui_browser/app.ts
-index 5a0b5aeb1b..64d598918c 100644
+index b631be2d49..2dc60b0c3f 100644
 --- a/chrome/browser/resources/webui_browser/app.ts
 +++ b/chrome/browser/resources/webui_browser/app.ts
-@@ -1159,7 +1159,9 @@ export class WebuiBrowserAppElement extends CrLitElement {
+@@ -1168,7 +1168,9 @@ export class WebuiBrowserAppElement extends CrLitElement {
        id: string, assistant: boolean, panel: string = '') {
      if (assistant) {
        if (!this.$.ask.open) {

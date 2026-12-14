@@ -214,7 +214,10 @@ test('closing the Workbench tab leaves its sessions running in Mission Control; 
       await wb.cdp.send('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
     }
     await waitState((s) => live(s, true).length === 1, 'the resumed session');
-    const runs = fs.readFileSync(argvFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const runs = fs.readFileSync(argvFile, "utf8").trim().split("\n").map((l) => JSON.parse(l))
+        // The sign-in probe (AiService::WhenDetected) runs "auth status" through
+        // this bin too; only the session starts are counted.
+        .filter((r) => r[0] !== "auth");
     assert.equal(runs.length, 2);
     assert.ok(!runs[0].includes('--resume'), 'a new session starts fresh');
     assert.equal(runs[1][0], '--resume', 'the second one asks Claude Code to resume');

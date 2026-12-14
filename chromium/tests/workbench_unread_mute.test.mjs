@@ -147,7 +147,7 @@ test('Unread: a chat done or waiting out of sight has a blue dot and bold name u
     await wb.waitFor(`${row(bb)}?.classList.contains('unread')`, 10000);
     const unread = await look(wb, bb);
     assert.equal(unread.bold, '700');
-    assert.match(unread.dot, /rgb\((47, 123, 246|75, 143, 248)\)/, 'blue');
+    assert.match(unread.dot, /rgb\((47, 123, 246|75, 143, 248|91, 155, 255)\)/, 'blue');
     assert.equal((await look(wb, a)).unread, false, 'the chat on screen is not unread');
 
     // Opened: read.
@@ -181,7 +181,7 @@ test('Unread: a chat done or waiting out of sight has a blue dot and bold name u
     await wb.waitFor(`${row(a)}?.dataset.state === 'needs'`, 10000);
     await wb.waitFor(`${row(a)}.classList.contains('unread')`);
     const muted = await look(wb, a);
-    assert.doesNotMatch(muted.dot, /rgb\((47, 123, 246|75, 143, 248)\)/, 'not blue');
+    assert.doesNotMatch(muted.dot, /rgb\((47, 123, 246|75, 143, 248|91, 155, 255)\)/, 'not blue');
     assert.equal(muted.bell, '🔕');
     await sleep(800);
     let s = await mission();

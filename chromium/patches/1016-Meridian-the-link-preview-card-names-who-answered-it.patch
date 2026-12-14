@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Tue, 1 Dec 2026 18:55:40 +0300
-Subject: [PATCH 537/547] Meridian: the link preview card names who answered
+Subject: [PATCH 550/560] Meridian: the link preview card names who answered
  it, and the summary is in the browser's language
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -105,10 +105,10 @@ index 09588b47c8..783798e98a 100644
      // The page has no text (error says so): nothing is shown for it.
      bool nothing_to_summarize = false;
 diff --git a/chrome/browser/meridian/sidebar.mojom b/chrome/browser/meridian/sidebar.mojom
-index c4bd93efde..d722ec256e 100644
+index a6a0e38be0..2e41cd8987 100644
 --- a/chrome/browser/meridian/sidebar.mojom
 +++ b/chrome/browser/meridian/sidebar.mojom
-@@ -719,9 +719,10 @@ interface SidebarPage {
+@@ -759,9 +759,10 @@ interface SidebarPage {
    // filled in; with `run`, the first round starts at once.
    ShowRemix(string wish, bool run);
    // A link preview (Shift over a link): "start", then "result" or "error";
@@ -122,10 +122,10 @@ index c4bd93efde..d722ec256e 100644
    // Access level "ask": the person answers one action. `task` names the
    // agent's connection (an app, until it disconnects): "once", "task" (this
 diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
-index 64949f3dbb..b748a6c831 100644
+index 737c01d1bd..fb3d5c81b9 100644
 --- a/chrome/browser/meridian/sidebar_handler.cc
 +++ b/chrome/browser/meridian/sidebar_handler.cc
-@@ -1229,10 +1229,12 @@ void SidebarHandler::ShowLinkPreview(BrowserWindowInterface* browser,
+@@ -1237,10 +1237,12 @@ void SidebarHandler::ShowLinkPreview(BrowserWindowInterface* browser,
                                       const std::string& title,
                                       const std::string& summary,
                                       const std::string& host,
@@ -141,7 +141,7 @@ index 64949f3dbb..b748a6c831 100644
  }
  
 diff --git a/chrome/browser/meridian/sidebar_handler.h b/chrome/browser/meridian/sidebar_handler.h
-index c30a27dfe1..e5e81f2c16 100644
+index 943cd2de5b..f83f072be5 100644
 --- a/chrome/browser/meridian/sidebar_handler.h
 +++ b/chrome/browser/meridian/sidebar_handler.h
 @@ -103,14 +103,16 @@ class SidebarHandler : public mojom::SidebarHandler,
@@ -204,10 +204,10 @@ index ca67656364..ea8efe9bc1 100644
      previewed_ = GURL();
    }
 diff --git a/chrome/browser/resources/webui_browser/app.html.ts b/chrome/browser/resources/webui_browser/app.html.ts
-index 1b319a499c..a539dade7b 100644
+index 0032ad8b08..506d6e4e1b 100644
 --- a/chrome/browser/resources/webui_browser/app.html.ts
 +++ b/chrome/browser/resources/webui_browser/app.html.ts
-@@ -356,7 +356,8 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -358,7 +358,8 @@ export function getHtml(this: WebuiBrowserAppElement) {
          ${this.preview_.summary ? html`
            <div class="lp-summary">${this.preview_.summary}</div>` : ''}
          <div class="lp-foot">
@@ -218,10 +218,10 @@ index 1b319a499c..a539dade7b 100644
                @click="${this.onPreviewOpenClick_}">Open</button>
          </div>
 diff --git a/chrome/browser/resources/webui_browser/app.ts b/chrome/browser/resources/webui_browser/app.ts
-index 2d576f3a07..5a0b5aeb1b 100644
+index ed4be65778..b631be2d49 100644
 --- a/chrome/browser/resources/webui_browser/app.ts
 +++ b/chrome/browser/resources/webui_browser/app.ts
-@@ -140,6 +140,9 @@ export interface LinkPreview {
+@@ -141,6 +141,9 @@ export interface LinkPreview {
    title: string;
    summary: string;
    host: string;
@@ -232,10 +232,10 @@ index 2d576f3a07..5a0b5aeb1b 100644
    loading?: boolean;
  }
 diff --git a/chrome/browser/resources/webui_browser/meridian/sidebar.ts b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
-index 7252ebeaae..53f8753985 100644
+index d90d80e296..3bdf6553a4 100644
 --- a/chrome/browser/resources/webui_browser/meridian/sidebar.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
-@@ -350,8 +350,9 @@ export class MeridianSidebarElement extends CrLitElement implements
+@@ -354,8 +354,9 @@ export class MeridianSidebarElement extends CrLitElement implements
      ];
      this.previewListenerId_ = proxy.callbackRouter.onLinkPreview.addListener(
          (phase: string, url: string, title: string, summary: string,

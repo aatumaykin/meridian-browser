@@ -3,7 +3,7 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Wed, 2 Dec 2026 08:50:04 +0300
-Subject: [PATCH 538/547] Meridian: the panels' strings move into en/ru
+Subject: [PATCH 551/560] Meridian: the panels' strings move into en/ru
  dictionaries (i18n parts 1-3)
 
 Every literal in the browser's own panels was English whatever the
@@ -88,18 +88,19 @@ index 67e6261cec..04e81a1605 100644
      "meridian/allow_mock.ts",
      "meridian/mac_ask.html.ts",
 diff --git a/chrome/browser/resources/webui_browser/meridian/agent.html.ts b/chrome/browser/resources/webui_browser/meridian/agent.html.ts
-index c9ad1563ac..ac62903ba6 100644
+index 4f439bc750..3e6de98e25 100644
 --- a/chrome/browser/resources/webui_browser/meridian/agent.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/agent.html.ts
-@@ -5,47 +5,45 @@
- import {html} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -7,6 +7,7 @@ import {html, repeat} from '//resources/lit/v3_0/lit.rollup.js';
+ import {tr} from './improve_words.js';
  
  import type {MeridianAgentElement} from './agent.js';
 +import {t} from './i18n.js';
  
  export function getHtml(this: MeridianAgentElement) {
    return html`<!--_html_template_start_-->
- <div id="bar" ?hidden="${!this.working}" role="status">
+@@ -44,41 +45,38 @@ ${this.pill_ ? html`
+ <div id="bar" role="status">
    <span class="dot ${this.paused_ ? 'paused' : ''}"></span>
    ${this.paused_ ? html`
 -    <span class="what">Agents are paused</span>
@@ -113,7 +114,7 @@ index c9ad1563ac..ac62903ba6 100644
      <button id="stop" class="btn stop" @click="${this.onStopClick_}">
 -      Stop</button>`}
 +      ${t('agent.stop')}</button>`}
- </div>
+ </div>` : ''}
  ${this.question_ ? html`
    <div id="ask" role="dialog" aria-modal="true">
      <div class="card" @keydown="${this.onCardKeydown_}">
@@ -2794,7 +2795,7 @@ index 7b5ad23de5..52573e5ebe 100644
      const favorites: Item[] =
          p.favorites.filter((_, i) => this.pickedFavorites_[i]);
 diff --git a/chrome/browser/resources/webui_browser/meridian/settings.html.ts b/chrome/browser/resources/webui_browser/meridian/settings.html.ts
-index 6eda32d360..8a24fb15e1 100644
+index bdb48143bc..ac06d2728c 100644
 --- a/chrome/browser/resources/webui_browser/meridian/settings.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/settings.html.ts
 @@ -5,6 +5,7 @@
@@ -3803,8 +3804,8 @@ index 6eda32d360..8a24fb15e1 100644
                    <div class="row-text">
                      <div class="row-label">${o.path}</div>
                      <div class="row-desc" title="${o.project}">
--                      in ${o.project.split('/').filter(x => x).pop() || o.project}
-+                      ${t('settings.in_project', {project: o.project.split('/').filter(x => x).pop() || o.project})}
+-                      in ${o.project.split(/[\\/]/).filter(x => x).pop() || o.project}
++                      ${t('settings.in_project', {project: o.project.split(/[\\/]/).filter(x => x).pop() || o.project})}
                      </div>
                    </div>
                    <button class="btn secret-optout-remove"
@@ -5281,7 +5282,7 @@ index f7f353cfa2..496ff5094d 100644
  
  export function settingsEntry(id: string): SettingsEntry|undefined {
 diff --git a/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts b/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
-index 1687a58908..f0aa0da465 100644
+index ad02b33a6b..db249e1708 100644
 --- a/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/sidebar.html.ts
 @@ -5,6 +5,7 @@
@@ -5315,7 +5316,7 @@ index 1687a58908..f0aa0da465 100644
      </button>
      <div id="today">
        ${repeat(this.todayRows_(), r => r.key, r => html`${r.end ? html`
-@@ -131,7 +134,7 @@ ${this.ghost_ ? html`
+@@ -147,7 +150,7 @@ ${this.ghost_ ? html`
      <div class="divider"><span>Today</span></div>
      <div class="row new-tab">
        <span class="ic">${icon('plus', 16)}</span>
@@ -5324,7 +5325,7 @@ index 1687a58908..f0aa0da465 100644
      </div>
      ${repeat(this.ghostToday_, t => t.id, t => html`
        <meridian-tab-row .tab="${t}" .host="${this}"></meridian-tab-row>`)}
-@@ -139,16 +142,17 @@ ${this.ghost_ ? html`
+@@ -155,16 +158,17 @@ ${this.ghost_ ? html`
  </div>
  ${this.updateReady_() ? html`
    <button id="updateBanner" class="update-banner"
@@ -5346,7 +5347,7 @@ index 1687a58908..f0aa0da465 100644
          @click="${this.onPlayerClick_}">
        <img class="player-icon" src="${this.playerFavicon_}" width="16"
            height="16" alt="">
-@@ -159,20 +163,23 @@ ${this.nowPlaying_ ? html`
+@@ -175,20 +179,23 @@ ${this.nowPlaying_ ? html`
      </button>
      <div class="player-controls">
        ${this.nowPlaying_.canPrevious ? html`
@@ -5374,7 +5375,7 @@ index 1687a58908..f0aa0da465 100644
              @click="${this.onPlayerActionClick_}">${icon('pip', 15)}</button>
        ` : ''}
      </div>
-@@ -208,9 +215,9 @@ ${this.nowPlaying_ ? html`
+@@ -224,9 +231,9 @@ ${this.nowPlaying_ ? html`
      </button>` : ''}
    ${this.spacesHint_ && (this.state_?.spaces.length || 0) > 1 ? html`
      <div id="spacesHint" role="status">
@@ -5387,7 +5388,7 @@ index 1687a58908..f0aa0da465 100644
            @click="${this.onSpacesHintCloseClick_}">${icon('x', 10)}</button>
      </div>` : ''}
    <div id="spaceDots">
-@@ -225,27 +232,27 @@ ${this.nowPlaying_ ? html`
+@@ -241,27 +248,27 @@ ${this.nowPlaying_ ? html`
        </button>`)}
    </div>
    <button id="addSpace" class="icon-btn ${this.plusOpen_ ? 'open' : ''}"
@@ -5420,7 +5421,7 @@ index 1687a58908..f0aa0da465 100644
    ${repeat(this.downloads_, d => d.id, d => html`
      <div class="dl ${d.state}" data-id="${d.id}" title="${d.name}">
        <button class="dl-main" data-id="${d.id}" data-action="open"
-@@ -264,17 +271,19 @@ ${this.nowPlaying_ ? html`
+@@ -280,17 +287,19 @@ ${this.nowPlaying_ ? html`
        ${(d.state === 'dangerous' && d.danger !== 'scanning') ||
          d.state === 'insecure' ? html`
          <button class="dl-act" data-id="${d.id}" data-action="discard"
@@ -5445,10 +5446,10 @@ index 1687a58908..f0aa0da465 100644
              @click="${this.onDownloadActionClick_}">
            ${icon('search', 14)}
 diff --git a/chrome/browser/resources/webui_browser/meridian/sidebar.ts b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
-index 53f8753985..ce3d9119e2 100644
+index 3bdf6553a4..a648134289 100644
 --- a/chrome/browser/resources/webui_browser/meridian/sidebar.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/sidebar.ts
-@@ -39,6 +39,7 @@ import type {CommandBarTab} from './command_bar.js';
+@@ -40,6 +40,7 @@ import {tr} from './improve_words.js';
  import {getCss} from './sidebar.css.js';
  import {getHtml} from './sidebar.html.js';
  import {sourceName} from './import_sources.js';
@@ -5456,7 +5457,7 @@ index 53f8753985..ce3d9119e2 100644
  import {isMac, keyText} from './keys.js';
  import {backupFileName, backupOf, parseBackup, pickBackupFile, restoreBackup, saveBackup} from './space_backup.js';
  import {setWorkbenchChats} from './workbench_badge.js';
-@@ -104,30 +105,33 @@ export function downloadStatus(d: Download): string {
+@@ -105,30 +106,33 @@ export function downloadStatus(d: Download): string {
      case 'progressing':
      case 'paused': {
        const done = formatBytes(d.received);
@@ -8730,18 +8731,18 @@ index 0000000000..9a3e78d20c
 +  'showcase.guide_text': 'Короткий обзор и три вещи, чтобы попробовать сейчас.',
 +};
 diff --git a/chrome/browser/resources/webui_browser/meridian/tab_row.html.ts b/chrome/browser/resources/webui_browser/meridian/tab_row.html.ts
-index 3df3e3b924..0ba106f495 100644
+index bd86ae92db..ff893ec22c 100644
 --- a/chrome/browser/resources/webui_browser/meridian/tab_row.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/tab_row.html.ts
-@@ -5,6 +5,7 @@
- import {html} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -6,6 +6,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {icon} from './icons.js';
+ import {tr} from './improve_words.js';
 +import {t} from './i18n.js';
  import {workbenchBadgeHtml} from './workbench_badge.js';
  import type {MeridianTabRowElement} from './tab_row.js';
  
-@@ -31,13 +32,14 @@ ${this.tab ? html`
+@@ -32,13 +33,14 @@ ${this.tab ? html`
      ` : html`<span class="title">${this.tab.title || this.tab.url}</span>`}
      ${workbenchBadgeHtml(this.wbBadge_)}
      ${this.call ? html`
@@ -8758,10 +8759,10 @@ index 3df3e3b924..0ba106f495 100644
            @mousedown="${this.onAudioMousedown_}"
            @click="${this.onShareClick_}">${icon('monitor', 13)}</button>
      ` : ''}
-@@ -47,7 +49,8 @@ ${this.tab ? html`
-           @click="${this.onAudioClick_}">
-         ${icon(this.audioIcon_, 13)}
-       </button>` : ''}
+@@ -52,7 +54,8 @@ ${this.tab ? html`
+       <span class="agent-mark" title="${
+           tr(`Открыл ${this.agentMark}`, `Opened by ${this.agentMark}`)}">✳</span>
+     ` : ''}
 -    <button class="row-btn close" title="Close" @click="${this.onCloseClick_}">
 +    <button class="row-btn close" title="${t('shared.close')}"
 +        @click="${this.onCloseClick_}">
@@ -8769,7 +8770,7 @@ index 3df3e3b924..0ba106f495 100644
      </button>
    </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/tab_row.ts b/chrome/browser/resources/webui_browser/meridian/tab_row.ts
-index 17beb1f894..48a2755ef7 100644
+index 648b849df3..079072d835 100644
 --- a/chrome/browser/resources/webui_browser/meridian/tab_row.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/tab_row.ts
 @@ -14,6 +14,7 @@ import type {IconName} from './icons.js';
@@ -8780,7 +8781,7 @@ index 17beb1f894..48a2755ef7 100644
  import {onWorkbenchBadges, workbenchBadge} from './workbench_badge.js';
  import type {WorkbenchBadge} from './workbench_badge.js';
  
-@@ -102,7 +103,7 @@ export class MeridianTabRowElement extends CrLitElement {
+@@ -105,7 +106,7 @@ export class MeridianTabRowElement extends CrLitElement {
      this.audio_ = alerts.includes(TabAlertState.kAudioMuting) ? 'muted' :
          alerts.includes(TabAlertState.kAudioPlaying)          ? 'playing' :
                                                                  '';
