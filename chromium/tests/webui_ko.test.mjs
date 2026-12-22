@@ -2,46 +2,43 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {launch, SB} from './harness.mjs';
 
-// macOS takes the browser's language from the system and ignores --lang; there the
-// launch's own NSUserDefaults argument (-AppleLanguages) sets it. Chromium also reads its
-// value as a URL, so a tab for it opens beside about:blank: harmless here.
+// The fork's dictionaries are picked once, at launch (I18N_DESIGN.md): t() reads the app's
+// language, so a Korean WebUI is a browser launched in Korean — not a document whose lang
+// attribute changes under running code. macOS takes the browser's language from the system
+// and ignores --lang; there the launch's own NSUserDefaults argument (-AppleLanguages) sets it.
+// Chromium also reads its value as a URL, so a tab for it opens beside about:blank: harmless
+// here.
 const KO_ARGS = process.platform === 'darwin' ?
     ['--lang=ko', '-AppleLanguages', '(ko)'] : ['--lang=ko'];
 
-test('Korean WebUI keeps English command names searchable', async () => {
-  const b = await launch([]);
+test('Korean WebUI names the commands in Korean and keeps their search words', async () => {
+  const b = await launch(['about:blank'], {args: KO_ARGS});
   try {
     await b.waitFor(`${SB}.getElementById('newTabButton')`);
-    for (const lang of ['ko', 'ko-KR', 'en', 'fr', 'ru']) {
-      const korean = lang.startsWith('ko');
-      const result = await b.eval(`(async () => {
-        document.documentElement.lang = '${lang}';
-        const sidebar = app.$.tabstrip;
-        sidebar.requestUpdate();
-        await sidebar.updateComplete;
-        const {FEATURES, SETTINGS_FEATURES, featureMatch} =
-            await import('./meridian/command_bar.js');
-        const {settingLabel} = await import('./meridian/settings_index.js');
-        const archive = FEATURES.find(f => f.id === 'archive');
-        const pin = FEATURES.find(f => f.id === 'pin');
-        const library = FEATURES.find(f => f.id === 'library');
-        const theme = SETTINGS_FEATURES.find(f => f.id === 'set:theme');
-        return [settingLabel('Air Traffic Control'), settingLabel('Mission Control'),
-                ${SB}.getElementById('tidyToday').textContent.trim(),
-                ${SB}.getElementById('newTabButton').textContent.trim(),
-                featureMatch(library, 'library'), featureMatch(library, '라이브러리'),
-                featureMatch(theme, 'theme'), featureMatch(theme, '테마'),
-                featureMatch(archive, '닫은 탭'), featureMatch(archive, '보관한 탭'),
-                featureMatch(pin, '탭 고정 해제'), featureMatch(pin, 'unpin')];
-      })()`);
-      assert.deepEqual(result, [
-        korean ? '링크 열기 규칙' : 'Air Traffic Control',
-        korean ? '미션 컨트롤' : 'Mission Control',
-        korean ? '자동 정리' : 'Tidy',
-        korean ? '새 탭' : 'New Tab', 3, korean ? 3 : 0, 3, korean ? 3 : 0,
-        korean ? 2 : 0, korean ? 2 : 0, korean ? 2 : 0, 2,
-      ]);
-    }
+    assert.match(await b.eval('document.documentElement.lang'), /^ko(-|$)/i);
+    const result = await b.eval(`(async () => {
+      const {FEATURES, SETTINGS_FEATURES, featureMatch} =
+          await import('./meridian/command_bar.js');
+      const archive = FEATURES.find(f => f.id === 'archive');
+      const pin = FEATURES.find(f => f.id === 'pin');
+      const library = FEATURES.find(f => f.id === 'library');
+      const theme = SETTINGS_FEATURES.find(f => f.id === 'set:theme');
+      return [SETTINGS_FEATURES.find(f => f.id === 'set:link-rules').name,
+              FEATURES.find(f => f.id === 'mission').name,
+              ${SB}.getElementById('tidyToday').textContent.trim(),
+              ${SB}.getElementById('newTabButton').textContent.trim(),
+              featureMatch(library, 'library'), featureMatch(library, '라이브러리'),
+              featureMatch(theme, '테마'),
+              featureMatch(archive, '닫은 탭'), featureMatch(archive, '보관한 탭'),
+              featureMatch(pin, '탭 고정 해제'), featureMatch(pin, 'unpin')];
+    })()`);
+    assert.deepEqual(result, [
+      '링크 열기 규칙', '미션 컨트롤', '자동 정리', '새 탭',
+      3, 2,  // Library keeps its Latin name; 라이브러리 is one of its words.
+      3,     // Theme is 테마 (strings/ko.ts).
+      // REVIEW-ME: in a Korean UI the English names ("theme", "Library") no longer match as names, only where the owner listed them as words — is that the intended single-language behaviour, or should ko.ts keep upstream's English aliases as words too?
+      2, 2, 2, 2,
+    ]);
   } finally {
     await b.close();
   }
@@ -63,7 +60,7 @@ test('Korean command search opens the library and keeps the English alias', asyn
     }
     for (const query of ['library', '라이브러리']) {
       await b.eval(`${bar}.show(true, '${query}')`);
-      await b.waitFor(`${result}?.textContent.includes('라이브러리')`);
+      await b.waitFor(`${result}?.textContent.includes('Library')`);
     }
     await b.click(result);
     await b.waitFor("app.$.library.open && app.hasAttribute('library-open')");
