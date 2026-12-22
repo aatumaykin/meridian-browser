@@ -3,8 +3,8 @@ From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
  =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
  <AATumaykin@tsum.ru>
 Date: Wed, 2 Dec 2026 08:50:16 +0300
-Subject: [PATCH 552/560] Meridian: the boost editor, the system asks and the
- small sheets join the dictionaries (i18n part 4)
+Subject: [PATCH 552/560] Meridian: the boost editor, the system asks and the small
+ sheets join the dictionaries (i18n part 4)
 
 Part 4, the last of the string work: the app menu and the open-in,
 reading-mode and link-preview toasts (app.html.ts), the boost editor
@@ -21,27 +21,28 @@ note). improve_words.ts keeps its own ru/en switch as before - it is
 a prompt's words, not chrome. The dictionaries grew to their final
 1079 keys with these sheets.
 ---
- .../resources/webui_browser/app.html.ts       | 56 +++++++------
- .../webui_browser/meridian/ai_consent.html.ts | 20 +++--
- .../webui_browser/meridian/allow_mock.html.ts |  8 +-
- .../meridian/boost_editor.html.ts             | 55 ++++++-------
- .../webui_browser/meridian/boost_editor.ts    | 39 +++++-----
- .../meridian/boost_magic.html.ts              |  5 +-
- .../webui_browser/meridian/boost_magic.ts     |  5 +-
- .../webui_browser/meridian/mac_ask.html.ts    |  3 +-
- .../webui_browser/meridian/mac_ask.ts         | 53 ++++++-------
- .../webui_browser/meridian/report.html.ts     | 34 ++++----
- .../webui_browser/meridian/report.ts          |  8 +-
- .../webui_browser/meridian/showcase.html.ts   | 15 ++--
- .../webui_browser/meridian/showcase.ts        | 32 +++-----
- .../webui_browser/meridian/system_ask.ts      | 78 ++++++++-----------
- .../meridian/theme_editor.html.ts             | 22 +++---
- .../webui_browser/meridian/try_claude.html.ts | 33 ++++----
- .../meridian/update_sheet.html.ts             | 17 ++--
- 17 files changed, 235 insertions(+), 248 deletions(-)
+ .../resources/webui_browser/app.html.ts       |  56 ++++++----
+ .../webui_browser/meridian/ai_consent.html.ts |  19 ++--
+ .../webui_browser/meridian/allow_mock.html.ts |   9 +-
+ .../meridian/boost_editor.html.ts             |  53 ++++-----
+ .../webui_browser/meridian/boost_editor.ts    |  42 +++----
+ .../meridian/boost_magic.html.ts              |   6 +-
+ .../webui_browser/meridian/boost_magic.ts     |   6 +-
+ .../webui_browser/meridian/mac_ask.html.ts    |   4 +-
+ .../webui_browser/meridian/mac_ask.ts         |  52 ++++-----
+ .../webui_browser/meridian/report.html.ts     |  28 ++---
+ .../webui_browser/meridian/report.ts          |   8 +-
+ .../webui_browser/meridian/showcase.html.ts   |  15 +--
+ .../webui_browser/meridian/showcase.ts        |  32 ++----
+ .../webui_browser/meridian/strings/ko.ts      | 104 +++++++++++++++++-
+ .../webui_browser/meridian/system_ask.ts      |  78 ++++++-------
+ .../meridian/theme_editor.html.ts             |  23 ++--
+ .../webui_browser/meridian/try_claude.html.ts |  29 ++---
+ .../meridian/update_sheet.html.ts             |  17 +--
+ 18 files changed, 336 insertions(+), 245 deletions(-)
 
 diff --git a/chrome/browser/resources/webui_browser/app.html.ts b/chrome/browser/resources/webui_browser/app.html.ts
-index 506d6e4e1b..c4f6744544 100644
+index dc9313d5bc..14591d3cc6 100644
 --- a/chrome/browser/resources/webui_browser/app.html.ts
 +++ b/chrome/browser/resources/webui_browser/app.html.ts
 @@ -6,6 +6,7 @@ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -128,7 +129,7 @@ index 506d6e4e1b..c4f6744544 100644
            @click="${this.onLocationIconClick_}">
          ${icon('sliders', 15)}
        </cr-button>
-@@ -249,7 +254,7 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -243,7 +248,7 @@ export function getHtml(this: WebuiBrowserAppElement) {
        <span class="mt-title">${this.missionToast_.title}</span>
        ${this.missionToast_.nodeId ? html`
          <button id="missionToastShow"
@@ -137,7 +138,7 @@ index 506d6e4e1b..c4f6744544 100644
      </div>` : ''}
    <meridian-tidy id="tidy"
        @meridian-tidy-apply="${this.onMeridianTidyApply_}"></meridian-tidy>
-@@ -258,21 +263,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -252,21 +257,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
      <div class="split-button" id="littleOpen">
        <button id="openInMeridian" class="${this.littlePressed_ === 'open' ? 'pressed' : ''}"
            title="${this.littleSpace_() ?
@@ -166,7 +167,7 @@ index 506d6e4e1b..c4f6744544 100644
              aria-haspopup="menu" aria-expanded="${this.littleMenu_}"
              @click="${this.onLittleSpaceClick_}"
              @keydown="${this.onLittleSpaceKeydown_}">
-@@ -280,9 +287,9 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -274,9 +281,9 @@ export function getHtml(this: WebuiBrowserAppElement) {
          </button>` : ''}
      </div>
      ${this.littleMenu_ ? html`
@@ -178,7 +179,7 @@ index 506d6e4e1b..c4f6744544 100644
          ${this.littleSpaces_.map(s => html`
            <button class="little-space" role="menuitem" data-space="${s.id}"
                aria-current="${s.id === this.littleSpaceId_}"
-@@ -296,10 +303,10 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -290,10 +297,10 @@ export function getHtml(this: WebuiBrowserAppElement) {
    </div>
    ${this.peekMenu_ ? html`
      <div id="peekSpaces" class="space-menu" role="menu"
@@ -191,7 +192,7 @@ index 506d6e4e1b..c4f6744544 100644
        ${this.peekMenu_.spaces.map(s => html`
          <button class="little-space" role="menuitem" data-space="${s.id}"
              @click="${this.onPeekSpacePickClick_}">
-@@ -346,22 +353,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
+@@ -340,22 +347,23 @@ export function getHtml(this: WebuiBrowserAppElement) {
            @mouseleave="${this.onPreviewMouseleave_}">
          <div class="lp-head">
            <span class="lp-host">${this.preview_.host}</span>
@@ -220,10 +221,14 @@ index 506d6e4e1b..c4f6744544 100644
        </div>` : ''}
    </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts b/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts
-index c96f2f4f94..d1d82bdc01 100644
+index 327415ffd8..d1d82bdc01 100644
 --- a/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/ai_consent.html.ts
-@@ -5,6 +5,7 @@
+@@ -2,10 +2,10 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import type {MeridianAiConsentElement} from './ai_consent.js';
@@ -231,44 +236,46 @@ index c96f2f4f94..d1d82bdc01 100644
  import {icon} from './icons.js';
  
  export function getHtml(this: MeridianAiConsentElement) {
-@@ -13,24 +14,21 @@ export function getHtml(this: MeridianAiConsentElement) {
+@@ -14,22 +14,21 @@ export function getHtml(this: MeridianAiConsentElement) {
    <div id="card" role="alertdialog" aria-labelledby="title" tabindex="-1">
      <header>
        <span class="badge">${icon('sparkles', 18)}</span>
--      <div id="title">This goes to <b id="to">${this.to_}</b></div>
+-      <div id="title">${ko('This goes to ', '전송 대상 · ')}<b id="to">${this.to_}</b></div>
 +      <div id="title">${t('ai_consent.title_a')}<b id="to">${this.to_}</b></div>
      </header>
--    <p>Meridian's AI features send what you ask, and the page or tabs they
--      work with, to this service on the internet. Nothing has been sent yet.
+-    <p>${ko("Meridian's AI features send what you ask, and the page or tabs they work with, to this service on the internet. Nothing has been sent yet.", 'Meridian의 AI 기능은 질문 내용과 작업에 사용하는 페이지 또는 탭을 이 온라인 서비스로 보냅니다. 아직 전송된 내용은 없습니다.')}
 -    </p>
--    <p class="muted">Choose once: Meridian remembers it. You can change it in
--      Settings › AI.</p>
+-    <p class="muted">${ko('Choose once: Meridian remembers it. You can change it in Settings › AI.', 'Meridian이 선택을 기억합니다. 설정 › AI에서 변경할 수 있습니다.')}</p>
 +    <p>${t('ai_consent.body')}</p>
 +    <p class="muted">${t('ai_consent.hint')}</p>
      <div class="choices">
        <button id="send" class="btn primary" @click="${this.onSendClick_}">
--        Send</button>
+-        ${ko('Send', '보내기')}</button>
 +        ${t('ai_consent.send')}</button>
        <button id="always" class="btn" @click="${this.onAlwaysClick_}">
--        Always send, don't ask</button>
+-        ${ko("Always send, don't ask", '다시 묻지 않고 항상 보내기')}</button>
 +        ${t('ai_consent.always')}</button>
        <button id="other" class="btn" @click="${this.onOtherClick_}">
--        Use another AI…</button>
+-        ${ko('Use another AI…', '다른 AI 사용…')}</button>
 +        ${t('ai_consent.other')}</button>
        <button id="off" class="btn" @click="${this.onOffClick_}">
--        Turn AI features off</button>
+-        ${ko('Turn AI features off', 'AI 기능 끄기')}</button>
 +        ${t('ai_consent.off')}</button>
        <button id="cancel" class="btn quiet" @click="${this.onCancelClick_}">
--        Cancel</button>
+-        ${ko('Cancel', '취소')}</button>
 +        ${t('ai_consent.cancel')}</button>
      </div>
    </div>
  </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts b/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts
-index cb08a9db3c..6fc87fde7b 100644
+index a2bca0a1f5..6fc87fde7b 100644
 --- a/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/allow_mock.html.ts
-@@ -5,6 +5,7 @@
+@@ -2,10 +2,10 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import type {MeridianAllowMockElement} from './allow_mock.js';
@@ -276,13 +283,13 @@ index cb08a9db3c..6fc87fde7b 100644
  
  export function getHtml(this: MeridianAllowMockElement) {
    return html`<!--_html_template_start_-->
-@@ -12,9 +13,10 @@ export function getHtml(this: MeridianAllowMockElement) {
+@@ -13,9 +13,10 @@ export function getHtml(this: MeridianAllowMockElement) {
    <div class="bar"><i></i><i></i><i></i></div>
    <div class="body">
      <div class="who"><span class="logo"></span>
--      Allow Claude to use Meridian?</div>
--    <p>Open a tab, read the page…</p>
--    <div class="acts"><span>Deny</span><span class="allow">Allow</span></div>
+-      ${ko('Allow Claude to use Meridian?', 'Claude가 Meridian을 사용하도록 허용할까요?')}</div>
+-    <p>${ko('Open a tab, read the page…', '탭 열기, 페이지 읽기…')}</p>
+-    <div class="acts"><span>${ko('Deny', '거부')}</span><span class="allow">${ko('Allow', '허용')}</span></div>
 +      ${t('allow_mock.title')}</div>
 +    <p>${t('allow_mock.text')}</p>
 +    <div class="acts"><span>${t('allow_mock.deny')}</span><span class="allow">${
@@ -291,7 +298,7 @@ index cb08a9db3c..6fc87fde7b 100644
  </div>
  <!--_html_template_end_-->`;
 diff --git a/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts b/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts
-index 28a7172239..75c6a3d43e 100644
+index 17c26a1378..25f132e36c 100644
 --- a/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/boost_editor.html.ts
 @@ -5,6 +5,7 @@
@@ -300,13 +307,13 @@ index 28a7172239..75c6a3d43e 100644
  import type {MeridianBoostEditorElement} from './boost_editor.js';
 +import {t} from './i18n.js';
  import {icon} from './icons.js';
- import {tr, zapName, zapSelector} from './improve_words.js';
+ import {ko, zapName, zapSelector} from './improve_words.js';
  
 @@ -21,7 +22,7 @@ ${this.boost_ ? html`
      @keydown="${this.onCardKeydown_}" @click="${this.onCardClick_}">
    <div class="main" ?inert="${this.codeOpen_}">
      <div class="head">
--      <button id="close" class="close" title="Close"
+-      <button id="close" class="close" title="${ko('Close', '닫기')}"
 +      <button id="close" class="close" title="${t('boost.close')}"
            @click="${this.onCloseClick_}">
          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -315,14 +322,14 @@ index 28a7172239..75c6a3d43e 100644
          </svg></button>
        <div class="title">
          <input id="name" class="name" .value="${this.nameValue_()}"
--            spellcheck="false" maxlength="40" aria-label="Boost name"
+-            spellcheck="false" maxlength="40" aria-label="${ko('Boost name', '부스트 이름')}"
 +            spellcheck="false" maxlength="40"
 +            aria-label="${t('boost.name_label')}"
              ?readonly="${!this.renaming_}"
              @click="${this.onNameClick_}" @change="${this.onNameChange_}"
              @blur="${this.onNameBlur_}">
          <button id="more" class="chev ${this.menuOpen_ ? 'on' : ''}"
--            title="Boost menu" aria-haspopup="menu"
+-            title="${ko('Boost menu', '부스트 메뉴')}" aria-haspopup="menu"
 +            title="${t('boost.menu')}" aria-haspopup="menu"
              @click="${this.onMoreClick_}">
            <svg width="11" height="7" viewBox="0 0 11 7" aria-hidden="true">
@@ -331,7 +338,7 @@ index 28a7172239..75c6a3d43e 100644
                  stroke-linejoin="round"></path>
            </svg></button>
        </div>
--      <button id="reset" class="reset" title="Back to the site’s look"
+-      <button id="reset" class="reset" title="${ko('Back to the site’s look', '사이트 원래 모습으로 되돌리기')}"
 +      <button id="reset" class="reset" title="${t('boost.reset')}"
            @click="${this.onResetClick_}">
          <svg class="anim spin" width="14" height="16" viewBox="0 0 14 16"
@@ -340,110 +347,101 @@ index 28a7172239..75c6a3d43e 100644
        ${this.menuOpen_ ? html`
          <div id="menu" class="menu" role="menu">
            <button id="rename" role="menuitem" @click="${this.onRenameClick_}">
--            Rename</button>
+-            ${ko('Rename', '이름 변경')}</button>
 +            ${t('boost.rename')}</button>
            <button id="enabled" role="menuitem" class="${this.boost_.enabled ? 'on' : ''}"
                @click="${this.onEnabledClick_}">${this.enabledTitle_()}</button>
            <div class="menu-sep"></div>
-@@ -77,7 +79,7 @@ ${this.boost_ ? html`
-             <button id="remix" class="line remix-card" @click="${this.onRemixClick_}">
-               <span class="remix-head">
-                 <span class="remix-title">${tr('Ремикс', 'Remix')}</span>
--                <span class="count">beta</span>
-+                <span class="count">${t('boost.beta')}</span>
-               </span>
-               <span class="remix-sub">${tr('Этот сайт как приложение',
-                   'This site as an app')}</span>
-@@ -87,7 +89,7 @@ ${this.boost_ ? html`
-         </div>` : ''}
+@@ -69,7 +71,7 @@ ${this.boost_ ? html`
  
+     <div class="body">
        <div id="pad" class="pad ${this.dragging_ ? 'drag' : ''} ${this.boost_.tint < 0 ? 'grey' : ''}"
--          title="Colour: the big dot tints the page, the small one its dark parts"
+-          title="${ko('Colour: the big dot tints the page, the small one its dark parts', '큰 점은 페이지 전체의 색을, 작은 점은 어두운 영역의 색을 바꿉니다')}"
 +          title="${t('boost.pad_title')}"
            @pointerdown="${this.onPadPointerdown_}">
          <div class="field" style="${this.washStyle_()}">
            ${this.orbitShown_() ? html`
-@@ -113,7 +115,7 @@ ${this.boost_ ? html`
+@@ -95,7 +97,7 @@ ${this.boost_ ? html`
  
        <div class="tiles">
          <button id="dark" class="tile ${this.boost_.dark ? 'on' : ''}"
--            title="Dark or light" @click="${this.onDarkClick_}">
+-            title="${ko('Dark or light', '어둡게 또는 밝게')}" @click="${this.onDarkClick_}">
 +            title="${t('boost.dark')}" @click="${this.onDarkClick_}">
            <svg class="anim bulb" width="10" height="17" viewBox="0 0 10 17"
                fill="none" stroke="currentColor" stroke-width="1.25"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-@@ -121,7 +123,7 @@ ${this.boost_ ? html`
+@@ -103,7 +105,7 @@ ${this.boost_ ? html`
              <path d="M3.1 13.9h3.8M3.3 15.7h3.4"/>
            </svg></button>
          <button id="adjust" class="tile ${this.adjustOpen_ ? 'on' : ''}"
--            title="Brightness, contrast, saturation"
+-            title="${ko('Brightness, contrast, saturation', '밝기, 대비, 채도')}"
 +            title="${t('boost.adjust')}"
              @click="${this.onAdjustClick_}">
            <svg class="anim sliders" width="15" height="13" viewBox="0 0 15 13"
                fill="none" stroke="currentColor" stroke-width="1.25"
-@@ -132,7 +134,7 @@ ${this.boost_ ? html`
+@@ -114,7 +116,7 @@ ${this.boost_ ? html`
              <rect class="k3" x="8.1" y="9.5" width="3.4" height="2.6" rx="1.3"/>
            </svg></button>
          <button id="noColour" class="tile ${this.boost_.tint < 0 ? 'idle' : ''}"
--            title="No colour" @click="${this.onNoColourClick_}">
+-            title="${ko('No colour', '색상 없음')}" @click="${this.onNoColourClick_}">
 +            title="${t('boost.no_colour')}" @click="${this.onNoColourClick_}">
            <svg class="anim ban" width="15" height="15" viewBox="0 0 15 15"
                fill="none" stroke="currentColor" stroke-width="1.25"
                stroke-linecap="round" aria-hidden="true">
-@@ -141,20 +143,20 @@ ${this.boost_ ? html`
+@@ -123,20 +125,20 @@ ${this.boost_ ? html`
        </div>
        ${this.adjustOpen_ ? html`
          <div class="adjust">
--          <label>Brightness<input id="brightness" type="range" min="50"
+-          <label>${ko('Brightness', '밝기')}<input id="brightness" type="range" min="50"
 +          <label>${t('boost.brightness')}<input id="brightness" type="range" min="50"
                max="150" data-key="brightness"
                .value="${this.adjustValue_('brightness')}"
                @input="${this.onAdjustInput_}"></label>
--          <label>Contrast<input id="contrast" type="range" min="50" max="150"
+-          <label>${ko('Contrast', '대비')}<input id="contrast" type="range" min="50" max="150"
 +          <label>${t('boost.contrast')}<input id="contrast" type="range" min="50" max="150"
                data-key="contrast" .value="${this.adjustValue_('contrast')}"
                @input="${this.onAdjustInput_}"></label>
--          <label>Saturation<input id="saturation" type="range" min="0"
+-          <label>${ko('Saturation', '채도')}<input id="saturation" type="range" min="0"
 +          <label>${t('boost.saturation')}<input id="saturation" type="range" min="0"
                max="200" data-key="saturation"
                .value="${this.adjustValue_('saturation')}"
                @input="${this.onAdjustInput_}"></label>
          </div>` : ''}
  
--      <div class="fonts" role="group" aria-label="Font">
+-      <div class="fonts" role="group" aria-label="${ko('Font', '글꼴')}">
 +      <div class="fonts" role="group" aria-label="${t('boost.font')}">
          ${this.fonts_.map(f => html`
            <button class="font ${f.on ? 'on' : ''}" data-font="${f.name}"
                title="${f.label}"
-@@ -164,7 +166,7 @@ ${this.boost_ ? html`
+@@ -146,7 +148,7 @@ ${this.boost_ ? html`
  
        <div class="pair">
          <button id="size" class="tile wide step${this.sizeStep_()}"
--            title="Change text size" @click="${this.onSizeClick_}">
+-            title="${ko('Change text size', '글자 크기 변경')}" @click="${this.onSizeClick_}">
 +            title="${t('boost.size')}" @click="${this.onSizeClick_}">
            <span class="val">${this.sizeLabel_()}</span>
          </button>
          <button id="case" class="tile wide step${this.caseStep_()}"
-@@ -186,12 +188,12 @@ ${this.boost_ ? html`
+@@ -168,12 +170,12 @@ ${this.boost_ ? html`
          <div class="zap">
            <button class="zap-name" data-index="${i}" title="${zapSelector(z)}"
                @click="${this.onZapPeekClick_}">${zapName(z)}</button>
--          <button class="zap-x" data-index="${i}" title="Show it again"
+-          <button class="zap-x" data-index="${i}" title="${ko('Show it again', '다시 표시')}"
 +          <button class="zap-x" data-index="${i}" title="${t('boost.zap_show')}"
                @click="${this.onZapRemoveClick_}">${icon('x', 12)}</button>
          </div>`)}
  
        <button id="code" class="line" @click="${this.onCodeClick_}">
--        <span class="grow">Code</span>
+-        <span class="grow">${ko('Code', '코드')}</span>
 +        <span class="grow">${t('boost.code')}</span>
          <span class="braces anim" aria-hidden="true"><i>{</i><i>}</i></span>
        </button>
  
-@@ -236,28 +238,28 @@ ${this.boost_ ? html`
+@@ -218,28 +220,28 @@ ${this.boost_ ? html`
                stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
                stroke-linejoin="round"></path>
          </svg>
--        <span>Back</span></button>
+-        <span>${ko('Back', '뒤로')}</span></button>
 +        <span>${t('boost.back')}</span></button>
        <div class="seg" role="tablist">
          <button id="segCss" role="tab" class="${this.codeTab_ === 'css' ? 'on' : ''}"
@@ -471,92 +469,103 @@ index 28a7172239..75c6a3d43e 100644
            .value="${this.boost_.js}"></textarea>
      </div>
      <div class="tools">
--      <button id="pick" class="tool" title="Pick a colour from the screen"
+-      <button id="pick" class="tool" title="${ko('Pick a colour from the screen', '화면에서 색상 선택')}"
 +      <button id="pick" class="tool" title="${t('boost.pick')}"
            @click="${this.onPickClick_}">
          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
            <path d="M12.9 1.1a2 2 0 0 1 2 2c0 .5-.2 1-.6 1.4l-1.6 1.6.5.5c.3.3.3.7 0 1s-.7.3-1 0l-.4-.4-5.9 5.9c-.3.3-.6.4-1 .5l-1.5.3-.9.9c-.3.3-.7.3-1 0s-.3-.7 0-1l.9-.9.3-1.5c.1-.4.2-.7.5-1L9.1 4.5l-.4-.4c-.3-.3-.3-.7 0-1s.7-.3 1 0l.5.5 1.6-1.6c.3-.6.7-.9 1.1-.9z"
-@@ -265,7 +267,8 @@ ${this.boost_ ? html`
+@@ -247,7 +249,8 @@ ${this.boost_ ? html`
            <path d="M9.6 5.6L4 11.2c-.2.2-.3.4-.3.6l-.2 1 1-.2c.2 0 .4-.1.6-.3l5.6-5.6"
                fill="#ededed"></path>
          </svg></button>
--      <button id="codeSave" class="tool" title="Apply (JavaScript from the next load)"
+-      <button id="codeSave" class="tool" title="${ko('Apply (JavaScript from the next load)', '적용 (JavaScript는 다음에 페이지를 열 때 적용됩니다)')}"
 +      <button id="codeSave" class="tool"
 +          title="${t('boost.apply')}"
            @click="${this.onCodeSaveClick_}">
          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"
              stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"
 diff --git a/chrome/browser/resources/webui_browser/meridian/boost_editor.ts b/chrome/browser/resources/webui_browser/meridian/boost_editor.ts
-index d004c5daba..8370dcb16a 100644
+index 8f106035ad..1471212758 100644
 --- a/chrome/browser/resources/webui_browser/meridian/boost_editor.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/boost_editor.ts
-@@ -17,6 +17,7 @@ import type {Boost, SidebarHandlerInterface} from '../sidebar.mojom-webui.js';
+@@ -17,7 +17,8 @@ import type {Boost, SidebarHandlerInterface} from '../sidebar.mojom-webui.js';
  
  import {getCss} from './boost_editor.css.js';
  import {getHtml} from './boost_editor.html.js';
+-import {improveInRussian, improveWords, ko, zapSelector} from './improve_words.js';
 +import {t} from './i18n.js';
- import {improveInRussian, improveWords, zapSelector} from './improve_words.js';
- import {REMIX_NAME, remixEnabled, remixFor} from './remix.js';
++import {ko, improveInRussian, improveWords, zapSelector} from './improve_words.js';
  
-@@ -375,7 +376,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+ // A font as the grid shows it: the family the page gets (`name`), and how
+ // its "Aa" is drawn (the face Arc shows: Futura Medium, DIN Bold…).
+@@ -39,7 +40,7 @@ interface FontFace {
+ // matched against every face on the Mac (normalised cross-correlation of
+ // the "Aa", 0.95-0.99; S/arc-px/REPORT.md). All of them ship with macOS.
+ const MAC_FONTS: FontFace[] = [
+-  {name: 'system-ui', label: ko('System', '시스템 기본값')}, {name: 'Helvetica Neue'},
++  {name: 'system-ui', label: t('settings.theme_system')}, {name: 'Helvetica Neue'},
+   {name: 'Avenir'}, {name: 'Futura', weight: 500},
+   {name: 'DIN Alternate', weight: 700},
+   {name: 'Arial Rounded MT Bold'}, {name: 'PT Mono'},
+@@ -370,7 +371,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
    }
  
    protected enabledTitle_(): string {
--    return this.boost_?.enabled ? 'Turn off' : 'Turn on';
+-    return this.boost_?.enabled ? ko('Turn off', '끄기') : ko('Turn on', '켜기');
 +    return this.boost_?.enabled ? t('boost.turn_off') : t('boost.turn_on');
    }
  
    // The pad, as Arc's: the hues around its rim, the colour's knob at the
-@@ -506,7 +507,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -501,7 +502,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
    // deepens with each step.
    protected sizeLabel_(): string {
      const size = this.boost_?.size || 100;
--    return size === 100 ? 'Size' : `${size} %`;
+-    return size === 100 ? ko('Size', '크기') : `${size} %`;
 +    return size === 100 ? t('boost.size_label') : `${size} %`;
    }
  
    protected sizeStep_(): number {
-@@ -515,7 +516,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -510,7 +511,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
  
    protected caseLabel_(): string {
      const c = this.boost_?.textCase || '';
--    return c === 'lower' ? 'aa' : c === 'upper' ? 'AA' : 'Case';
+-    return c === 'lower' ? 'aa' : c === 'upper' ? 'AA' : ko('Case', '대소문자');
 +    return c === 'lower' ? 'aa' : c === 'upper' ? 'AA' : t('boost.case');
    }
  
    protected caseStep_(): number {
-@@ -524,9 +525,9 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -519,9 +520,9 @@ export class MeridianBoostEditorElement extends CrLitElement {
  
    protected caseTitle_(): string {
      const c = this.boost_?.textCase || '';
--    return c === 'lower' ? 'Lower case' :
--        c === 'upper'    ? 'Upper case' :
--                           'Text as the site has it';
+-    return c === 'lower' ? ko('Lower case', '소문자') :
+-        c === 'upper'    ? ko('Upper case', '대문자') :
+-                           ko('Text as the site has it', '원래 대소문자 유지');
 +    return c === 'lower' ? t('boost.case_lower') :
 +        c === 'upper'    ? t('boost.case_upper') :
 +                           t('boost.case_none');
    }
  
    protected zapCount_(): string {
-@@ -534,7 +535,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -529,7 +530,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
    }
  
    protected zapLabel_(): string {
--    return this.zapping_ ? 'Zapping… Esc to stop' : 'Zap';
+-    return this.zapping_ ? ko('Zapping… Esc to stop', '숨길 요소 선택 중 · Esc로 종료') : ko('Zap', '요소 숨기기');
 +    return this.zapping_ ? t('boost.zapping') : t('boost.zap');
    }
  
    protected words_() {
-@@ -549,17 +550,19 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -544,17 +545,19 @@ export class MeridianBoostEditorElement extends CrLitElement {
        return this.words_().button;
      }
      if (this.signingIn_) {
--      return 'Waiting for you to sign in…';
+-      return ko('Waiting for you to sign in…', '로그인 대기 중…');
 +      return t('boost.waiting_signin');
      }
      // "Sign in to Claude to use AI" for Claude Code.
      return this.aiSignIn_ ?
--        `Sign in to ${this.aiSignInLabel_.replace(/ Code$/, '')} to use AI` :
+-        ko(`Sign in to ${this.aiSignInLabel_.replace(/ Code$/, '')} to use AI`, `AI를 사용하려면 ${this.aiSignInLabel_.replace(/ Code$/, '')}에 로그인하세요`) :
 +        t('boost.signin_to_use', {
 +          name: this.aiSignInLabel_.replace(/ Code$/, ''),
 +        }) :
@@ -565,47 +574,46 @@ index d004c5daba..8370dcb16a 100644
  
    // Who answers: "Improve with Claude Code".
    protected improveTitle_(): string {
--    return this.aiLabel_ ? `Improve with ${this.aiLabel_}` : '';
+-    return this.aiLabel_ ? ko(`Improve with ${this.aiLabel_}`, `${this.aiLabel_}로 방해 요소 숨기기`) : '';
 +    return this.aiLabel_ ? t('boost.improve_with', {name: this.aiLabel_}) : '';
    }
  
    // Under the button before the first run: what one click does, and who.
-@@ -585,13 +588,12 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -580,12 +583,12 @@ export class MeridianBoostEditorElement extends CrLitElement {
      const {ok, error} = await this.handler_.runAiSetup(id, 'login');
      if (!ok) {
        this.noteError_ = true;
--      this.note_ = error || 'Terminal didn’t open.';
+-      this.note_ = error || ko('Terminal didn’t open.', '터미널을 열지 못했습니다.');
 +      this.note_ = error || t('boost.terminal_failed');
        return;
      }
      this.signingIn_ = true;
      this.noteError_ = false;
--    this.note_ = `Finish signing in to ${this.aiSignInLabel_} in the ` +
--        'Terminal window that just opened.';
+-    this.note_ = ko(`Finish signing in to ${this.aiSignInLabel_} in the Terminal window that just opened.`, `방금 열린 터미널 창에서 ${this.aiSignInLabel_} 로그인을 완료하세요.`);
 +    this.note_ = t('boost.finish_signin', {name: this.aiSignInLabel_});
      const start = Date.now();
      this.stopSignInPoll_();
      this.signInPoll_ = setInterval(async () => {
-@@ -621,7 +623,8 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -615,7 +618,8 @@ export class MeridianBoostEditorElement extends CrLitElement {
    }
  
    protected deleteLabel_(): string {
--    return this.confirmDelete_ ? 'Click again to delete' : 'Delete boost';
+-    return this.confirmDelete_ ? ko('Click again to delete', '다시 클릭해 삭제') : ko('Delete boost', '부스트 삭제');
 +    return this.confirmDelete_ ? t('boost.delete_confirm') :
 +                                 t('boost.delete');
    }
  
    // ------------------------------------------------------------ Events
-@@ -895,7 +898,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -889,7 +893,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
                        },
                      }).EyeDropper;
      if (!Dropper) {
--      this.codeNote_ = 'No eyedropper here.';
+-      this.codeNote_ = ko('No eyedropper here.', '여기서는 색상 추출기를 사용할 수 없습니다.');
 +      this.codeNote_ = t('boost.no_eyedropper');
        return;
      }
      let hex = '';
-@@ -911,7 +914,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -905,7 +909,7 @@ export class MeridianBoostEditorElement extends CrLitElement {
      }
      area.setRangeText(hex, area.selectionStart, area.selectionEnd, 'end');
      area.focus();
@@ -614,22 +622,26 @@ index d004c5daba..8370dcb16a 100644
    }
  
    // The hammer: the code goes on the page (the CSS at once, the JavaScript
-@@ -921,8 +924,8 @@ export class MeridianBoostEditorElement extends CrLitElement {
+@@ -915,8 +919,8 @@ export class MeridianBoostEditorElement extends CrLitElement {
      const js = this.shadowRoot.querySelector<HTMLTextAreaElement>('#js');
      const jsChanged = (js?.value || '') !== (this.boost_?.js || '');
      this.change_({css: css?.value || '', js: js?.value || ''});
--    this.codeNote_ = jsChanged ? 'Applied. JavaScript runs from the next load.' :
--                                 'Applied.';
+-    this.codeNote_ = jsChanged ? ko('Applied. JavaScript runs from the next load.', '적용했습니다. JavaScript는 다음에 페이지를 열 때 실행됩니다.') :
+-                                 ko('Applied.', '적용했습니다.');
 +    this.codeNote_ = jsChanged ? t('boost.applied_js') :
 +                                 t('boost.applied');
    }
  
    protected async onImproveClick_() {
 diff --git a/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts b/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts
-index 8e5099e2d3..cce33991a5 100644
+index 6727f81f5f..cce33991a5 100644
 --- a/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/boost_magic.html.ts
-@@ -5,6 +5,7 @@
+@@ -2,10 +2,10 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import type {MeridianBoostMagicElement} from './boost_magic.js';
@@ -637,23 +649,28 @@ index 8e5099e2d3..cce33991a5 100644
  import {icon} from './icons.js';
  
  export function getHtml(this: MeridianBoostMagicElement) {
-@@ -19,9 +20,9 @@ export function getHtml(this: MeridianBoostMagicElement) {
+@@ -20,9 +20,9 @@ export function getHtml(this: MeridianBoostMagicElement) {
  <div id="pill" class="pill" role="status" aria-live="polite">
    <span class="spark">${icon('sparkles', 14)}</span>
    ${this.state === 'done' ? html`
 -    <span class="text"><b>${this.doneText_ || 'Done'}</b></span>
 +    <span class="text"><b>${this.doneText_ || t('boost_magic.done')}</b></span>
      <button id="magicUndo" class="undo" @click="${this.onUndoClick_}">
--      Undo</button>` : html`
+-      ${ko('Undo', '실행 취소')}</button>` : html`
 +      ${t('boost_magic.undo')}</button>` : html`
      <span class="text"><b>${this.label_}</b>${this.detail_ ? html`
        <span class="detail">${this.detail_}</span>` : ''}</span>
      ${this.stopLabel_ ? html`
 diff --git a/chrome/browser/resources/webui_browser/meridian/boost_magic.ts b/chrome/browser/resources/webui_browser/meridian/boost_magic.ts
-index 47e579b769..9721ae7f04 100644
+index cf48c27e3d..257806433b 100644
 --- a/chrome/browser/resources/webui_browser/meridian/boost_magic.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/boost_magic.ts
-@@ -6,6 +6,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -2,11 +2,11 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
+ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {getCss} from './boost_magic.css.js';
  import {getHtml} from './boost_magic.html.js';
@@ -661,11 +678,11 @@ index 47e579b769..9721ae7f04 100644
  
  // What the Boost editor says about a running Improve with AI.
  export interface BoostMagicState {
-@@ -95,10 +96,10 @@ export class MeridianBoostMagicElement extends CrLitElement {
+@@ -94,10 +94,10 @@ export class MeridianBoostMagicElement extends CrLitElement {
      this.watch_();
      this.place_();
      if (s.state === 'running') {
--      this.label_ = s.label || 'Looking at the page…';
+-      this.label_ = s.label || ko('Looking at the page…', '페이지 확인 중…');
 +      this.label_ = s.label || t('boost_magic.looking');
        this.detail_ = s.detail || '';
        this.stop_ = s.stop || null;
@@ -675,35 +692,37 @@ index 47e579b769..9721ae7f04 100644
          this.reveal_();
        }
 diff --git a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
-index 3f4abbe1e6..487277d545 100644
+index 1a22b478dc..19aded58ed 100644
 --- a/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/mac_ask.html.ts
-@@ -6,6 +6,7 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+@@ -4,8 +4,8 @@
  
- import {tr} from './improve_words.js';
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+-import {tr} from './improve_words.js';
  import type {MeridianMacAskElement} from './mac_ask.js';
 +import {t} from './i18n.js';
  
  export function getHtml(this: MeridianMacAskElement) {
    return html`<!--_html_template_start_-->
-@@ -16,7 +17,7 @@ export function getHtml(this: MeridianMacAskElement) {
+@@ -16,7 +16,7 @@ export function getHtml(this: MeridianMacAskElement) {
      <div class="title">${this.look_.title}</div>
      ${this.look_.text ? html`<p>${this.look_.text}</p>` : ''}
      ${this.look_.style === 'keychain' ? html`
--      <div class="field"><span>${tr('Пароль:', 'Password:')}</span><i>••••••••</i></div>` : ''}
+-      <div class="field"><span>${tr('Пароль:', 'Password:', '암호:')}</span><i>••••••••</i></div>` : ''}
 +      <div class="field"><span>${t('mac_ask.password')}</span><i>••••••••</i></div>` : ''}
    </div>
    <div class="acts">
      ${this.look_.buttons.map(b => html`
 diff --git a/chrome/browser/resources/webui_browser/meridian/mac_ask.ts b/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
-index 3b5ec63985..7866165af9 100644
+index 7cdd4ffb38..7866165af9 100644
 --- a/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/mac_ask.ts
 @@ -10,10 +10,10 @@
  import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
  import type {PropertyValues, TemplateResult} from '//resources/lit/v3_0/lit.rollup.js';
  
--import {tr} from './improve_words.js';
+-import {ko, tr} from './improve_words.js';
  import {getCss} from './mac_ask.css.js';
  import {macAskGlyph} from './mac_ask_glyphs.js';
  import {getHtml} from './mac_ask.html.js';
@@ -711,23 +730,23 @@ index 3b5ec63985..7866165af9 100644
  
  export interface MacAskLook {
    // 'alert': macOS's centered question; 'banner': a notification's;
-@@ -30,54 +30,52 @@ export interface MacAskLook {
+@@ -30,53 +30,52 @@ export interface MacAskLook {
  // What macOS shows for each kind. `app`: the browser whose keychain item it
  // is ("Chrome", "Arc").
  export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
 -  const why =
--      'Once Meridian has access, websites will be able to ask you for access.';
+-      ko('Once Meridian has access, websites will be able to ask you for access.', 'Meridian에 권한을 허용하면 웹사이트에서 사용자에게 접근 권한을 요청할 수 있습니다.');
 +  const why = t('mac_ask.why');
    switch (kind) {
      case 'camera':
        return {
          style: 'alert',
          icon: 'camera',
--        title: '“Meridian” would like to access the camera.',
+-        title: ko('“Meridian” would like to access the camera.', '‘Meridian’에서 카메라에 접근하려고 합니다.'),
 +        title: t('mac_ask.camera_title'),
          text: why,
--        buttons: ['Don’t Allow', 'Allow'],
--        press: 'Allow',
+-        buttons: [ko('Don’t Allow', '허용 안 함'), ko('Allow', '허용')],
+-        press: ko('Allow', '허용'),
 +        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
 +        press: t('mac_ask.allow'),
        };
@@ -735,11 +754,11 @@ index 3b5ec63985..7866165af9 100644
        return {
          style: 'alert',
          icon: 'mic',
--        title: '“Meridian” would like to access the microphone.',
+-        title: ko('“Meridian” would like to access the microphone.', '‘Meridian’에서 마이크에 접근하려고 합니다.'),
 +        title: t('mac_ask.mic_title'),
          text: why,
--        buttons: ['Don’t Allow', 'Allow'],
--        press: 'Allow',
+-        buttons: [ko('Don’t Allow', '허용 안 함'), ko('Allow', '허용')],
+-        press: ko('Allow', '허용'),
 +        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
 +        press: t('mac_ask.allow'),
        };
@@ -747,11 +766,11 @@ index 3b5ec63985..7866165af9 100644
        return {
          style: 'alert',
          icon: 'location',
--        title: '“Meridian” would like to use your current location.',
+-        title: ko('“Meridian” would like to use your current location.', '‘Meridian’에서 현재 위치를 사용하려고 합니다.'),
 +        title: t('mac_ask.location_title'),
          text: why,
--        buttons: ['Don’t Allow', 'Allow'],
--        press: 'Allow',
+-        buttons: [ko('Don’t Allow', '허용 안 함'), ko('Allow', '허용')],
+-        press: ko('Allow', '허용'),
 +        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
 +        press: t('mac_ask.allow'),
        };
@@ -759,10 +778,10 @@ index 3b5ec63985..7866165af9 100644
        return {
          style: 'banner',
          icon: 'bell',
--        title: '“Meridian” Notifications',
--        text: 'Notifications may include alerts, sounds and icon badges.',
--        buttons: ['Don’t Allow', 'Allow'],
--        press: 'Allow',
+-        title: ko('“Meridian” Notifications', '‘Meridian’ 알림'),
+-        text: ko('Notifications may include alerts, sounds and icon badges.', '알림에 경고, 사운드 및 아이콘 배지가 포함될 수 있습니다.'),
+-        buttons: [ko('Don’t Allow', '허용 안 함'), ko('Allow', '허용')],
+-        press: ko('Allow', '허용'),
 +        title: t('mac_ask.notifications_title'),
 +        text: t('mac_ask.notifications_text'),
 +        buttons: [t('mac_ask.dont_allow'), t('mac_ask.allow')],
@@ -772,23 +791,22 @@ index 3b5ec63985..7866165af9 100644
        return {
          style: 'alert',
          icon: 'screen',
--        title: '“Meridian” will not be able to record the contents of your ' +
--            'screen until it is quit.',
+-        title: ko('“Meridian” will not be able to record the contents of your screen until it is quit.', '‘Meridian’을 종료해야 화면 기록을 시작할 수 있습니다.'),
 +        title: t('mac_ask.screen_title'),
          text: '',
--        buttons: ['Later', 'Quit & Reopen'],
--        press: 'Quit & Reopen',
+-        buttons: [ko('Later', '나중에'), ko('Quit & Reopen', '종료 및 다시 열기')],
+-        press: ko('Quit & Reopen', '종료 및 다시 열기'),
 +        buttons: [t('mac_ask.screen_later'), t('mac_ask.screen_quit')],
 +        press: t('mac_ask.screen_quit'),
        };
      // Meridian's own key (0.x to 1.x, sidebar_handler.cc): Always Allow,
      // or macOS asks at every start.
-@@ -86,19 +84,14 @@ export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
+@@ -85,19 +84,14 @@ export function macAskLook(kind: string, app = 'Chrome'): MacAskLook {
      case 'keychain':
      default: {
        const item = kind === 'safe-storage' ? 'Meridian' : app;
--      const always = tr('Всегда разрешать', 'Always Allow');
--      const allow = tr('Разрешить', 'Allow');
+-      const always = tr('Всегда разрешать', 'Always Allow', '항상 허용');
+-      const allow = tr('Разрешить', 'Allow', '허용');
 +      const always = t('mac_ask.always_allow');
 +      const allow = t('mac_ask.allow');
        return {
@@ -798,10 +816,10 @@ index 3b5ec63985..7866165af9 100644
 -            'Meridian хочет использовать конфиденциальную информацию, ' +
 -                `хранящуюся в «${item} Safe Storage» в связке ключей.`,
 -            'Meridian wants to use your confidential information stored ' +
--                `in “${item} Safe Storage” in your keychain.`),
+-                `in “${item} Safe Storage” in your keychain.`, `Meridian이 키체인의 ‘${item} Safe Storage’에 저장된 기밀 정보를 사용하려고 합니다.`),
 -        text: tr('Чтобы разрешить это, введите пароль связки ключей «login».',
--                 'To allow this, enter the “login” keychain password.'),
--        buttons: [always, tr('Запретить', 'Deny'), allow],
+-                 'To allow this, enter the “login” keychain password.', '허용하려면 ‘로그인’ 키체인 암호를 입력하세요.'),
+-        buttons: [always, tr('Запретить', 'Deny', '거부'), allow],
 +        title: t('mac_ask.keychain_title', {app: item}),
 +        text: t('mac_ask.keychain_text'),
 +        buttons: [always, t('mac_ask.deny'), allow],
@@ -809,10 +827,14 @@ index 3b5ec63985..7866165af9 100644
        };
      }
 diff --git a/chrome/browser/resources/webui_browser/meridian/report.html.ts b/chrome/browser/resources/webui_browser/meridian/report.html.ts
-index d883fe3747..24406c4037 100644
+index 4bb1cc1cdc..24406c4037 100644
 --- a/chrome/browser/resources/webui_browser/meridian/report.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/report.html.ts
-@@ -5,6 +5,7 @@
+@@ -2,10 +2,10 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {icon} from './icons.js';
@@ -820,48 +842,41 @@ index d883fe3747..24406c4037 100644
  import type {MeridianReportElement} from './report.js';
  
  export function getHtml(this: MeridianReportElement) {
-@@ -15,52 +16,45 @@ ${this.open ? html`
+@@ -16,45 +16,45 @@ ${this.open ? html`
      <div class="sheet" role="dialog" aria-modal="true"
          aria-labelledby="reportTitle" @click="${this.onSheetClick_}">
        <div class="head">
--        <h3 id="reportTitle">Send a report</h3>
--        <button id="close" class="x" title="Close"
+-        <h3 id="reportTitle">${ko('Send a report', '문제 신고')}</h3>
+-        <button id="close" class="x" title="${ko('Close', '닫기')}"
 +        <h3 id="reportTitle">${t('report.title')}</h3>
 +        <button id="close" class="x" title="${t('report.close')}"
              @click="${this.onCloseClick_}">${icon('x', 14)}</button>
        </div>
--      <p class="sub">Something went wrong? This helps the developer see why.
--        Below is everything the report contains. Read it, change anything,
--        then copy it, save it, or open an issue on GitHub.</p>
+-      <p class="sub">${ko('Something went wrong? This helps the developer see why. Below is everything the report contains. Read it, change anything, then copy it, save it, or open an issue on GitHub.', '개발자가 문제의 원인을 파악할 수 있도록 아래 신고 내용을 확인하고 필요한 부분을 수정하세요. 내용을 복사하거나 파일로 저장하거나 GitHub에 이슈를 등록할 수 있습니다.')}</p>
 +      <p class="sub">${t('report.sub')}</p>
  
--      <label class="label" for="happened">What happened?</label>
+-      <label class="label" for="happened">${ko('What happened?', '어떤 문제가 발생했나요?')}</label>
 +      <label class="label" for="happened">${t('report.what_happened')}</label>
        <textarea id="happened" rows="3"
--          placeholder="For example: I asked about a page and OpenCode showed an error."
+-          placeholder="${ko('For example: I asked about a page and OpenCode showed an error.', '페이지에 관해 질문했더니 OpenCode에서 오류가 발생했습니다.')}"
 +          placeholder="${t('report.happened_placeholder')}"
            .value="${this.happened_}"
            @input="${this.onHappenedInput_}"></textarea>
  
--      <label class="label" for="details">What else is in the report</label>
+-      <label class="label" for="details">${ko('What else is in the report', '신고에 포함되는 추가 정보')}</label>
 +      <label class="label" for="details">${t('report.details_label')}</label>
        ${this.loading_ ? html`
          <div id="loading" class="loading" role="status">
--          <i></i><i></i><i></i><span>Gathering versions and recent
--            errors…</span></div>` : html`
+-          <i></i><i></i><i></i><span>${ko('Gathering versions and recent errors…', '버전 정보와 최근 오류를 수집하는 중…')}</span></div>` : html`
 +          <i></i><i></i><i></i><span>${t('report.loading')}</span></div>` : html`
          <textarea id="details" class="details" rows="12" spellcheck="false"
              .value="${this.details_}"
              @input="${this.onDetailsInput_}"></textarea>`}
  
        <div id="privacy" class="privacy">
--        <p><b>Included:</b> your words, the Meridian and system versions,
--          your Settings › AI choices, the names and versions of the AIs and
--          coding agents Meridian found, and Meridian’s recent errors.</p>
--        <p><b>Never included:</b> your tabs or their addresses, page
--          contents, history, cookies, passwords, API keys or tokens, file
--          contents, or your name and email. Your home folder shows as ~.</p>
--        <p>Nothing is sent by itself.</p>
+-        <p><b>${ko('Included:', '포함되는 정보')}</b> ${ko('your words, the Meridian and system versions, your Settings › AI choices, the names and versions of the AIs and coding agents Meridian found, and Meridian’s recent errors.', '직접 입력한 내용, Meridian과 운영체제 버전, 설정 › AI에서 선택한 항목, Meridian이 찾은 AI 및 코딩 에이전트의 이름과 버전, Meridian의 최근 오류')}</p>
+-        <p><b>${ko('Never included:', '제외되는 정보')}</b> ${ko('your tabs or their addresses, page contents, history, cookies, passwords, API keys or tokens, file contents, or your name and email. Your home folder shows as ~.', '탭과 탭 주소, 페이지 내용, 방문 기록, 쿠키, 비밀번호, API 키와 토큰, 파일 내용, 이름과 이메일 주소는 제외됩니다. 홈 폴더 경로는 ~로 표시됩니다.')}</p>
+-        <p>${ko('Nothing is sent by itself.', '어떤 정보도 자동으로 전송되지 않습니다.')}</p>
 +        <p><b>${t('report.included')}</b> ${t('report.included_list')}</p>
 +        <p><b>${t('report.never_included')}</b> ${t('report.never_included_list')}</p>
 +        <p>${t('report.nothing_sent')}</p>
@@ -871,26 +886,34 @@ index d883fe3747..24406c4037 100644
          <button id="issue" class="btn ghost"
              ?disabled="${this.loading_ || this.busy_}"
              @click="${this.onIssueClick_}">
--          ${icon('external', 14)} Open an issue on GitHub</button>
+-          ${icon('external', 14)} ${ko('Open an issue on GitHub', 'GitHub에서 이슈 작성')}</button>
 +          ${icon('external', 14)} ${t('report.issue')}</button>
          <div class="grow"></div>
          <button id="save" class="btn"
              ?disabled="${this.loading_ || this.busy_}"
--            @click="${this.onSaveClick_}">Save as file…</button>
+-            @click="${this.onSaveClick_}">${ko('Save as file…', '파일로 저장…')}</button>
 +            @click="${this.onSaveClick_}">${t('report.save')}</button>
          <button id="copy" class="btn primary"
              ?disabled="${this.loading_ || this.busy_}"
              @click="${this.onCopyClick_}">
--          ${icon('copy', 14)} Copy report</button>
+-          ${icon('copy', 14)} ${ko('Copy report', '신고 내용 복사')}</button>
 +          ${icon('copy', 14)} ${t('report.copy')}</button>
        </div>
        ${this.done_ ? html`
          <p id="done" class="done" role="status">${icon('check', 14)}
 diff --git a/chrome/browser/resources/webui_browser/meridian/report.ts b/chrome/browser/resources/webui_browser/meridian/report.ts
-index d85199e501..2972a43b08 100644
+index b591f76505..2972a43b08 100644
 --- a/chrome/browser/resources/webui_browser/meridian/report.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/report.ts
-@@ -16,6 +16,7 @@ import type {SidebarHandlerInterface} from '../sidebar.mojom-webui.js';
+@@ -9,7 +9,6 @@
+ // GitHub issue and pastes it there. Meridian scrubs it (report.h) when it's
+ // gathered and again on the way out.
+ 
+-import {ko} from './improve_words.js';
+ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import {browserProxyFactory} from '../sidebar.mojom-webui.js';
+@@ -17,6 +16,7 @@ import type {SidebarHandlerInterface} from '../sidebar.mojom-webui.js';
  
  import {getCss} from './report.css.js';
  import {getHtml} from './report.html.js';
@@ -898,36 +921,35 @@ index d85199e501..2972a43b08 100644
  
  // Where the sheet was opened from, and the error shown there (if any).
  export interface ReportFrom {
-@@ -173,7 +174,7 @@ export class MeridianReportElement extends CrLitElement {
+@@ -174,7 +174,7 @@ export class MeridianReportElement extends CrLitElement {
      const {copied} = await this.handler_.copyReport(await this.final_());
      this.lastReport = copied;
      this.busy_ = false;
--    this.done_ = 'Copied. Paste it into a chat or an email to the developer.';
+-    this.done_ = ko('Copied. Paste it into a chat or an email to the developer.', '복사했습니다. 개발자에게 보낼 채팅이나 이메일에 붙여넣으세요.');
 +    this.done_ = t('report.copied');
    }
  
    protected async onSaveClick_() {
-@@ -186,7 +187,7 @@ export class MeridianReportElement extends CrLitElement {
+@@ -187,7 +187,7 @@ export class MeridianReportElement extends CrLitElement {
      this.busy_ = false;
      if (saved) {
        this.lastReport = report;
--      this.done_ = 'Saved. Send the file to the developer in any chat.';
+-      this.done_ = ko('Saved. Send the file to the developer in any chat.', '저장했습니다. 채팅으로 개발자에게 파일을 보내세요.');
 +      this.done_ = t('report.saved');
      }
    }
  
-@@ -200,8 +201,7 @@ export class MeridianReportElement extends CrLitElement {
+@@ -201,7 +201,7 @@ export class MeridianReportElement extends CrLitElement {
      const {version, system} = this.version_();
      this.lastIssueUrl = issueUrl(this.happened_, version, system);
      this.busy_ = false;
--    this.done_ = 'The full report is on your clipboard: paste it into the ' +
--        'issue, below the short note.';
+-    this.done_ = ko('The full report is on your clipboard: paste it into the issue, below the short note.', '신고 내용 전체를 복사했습니다. 이슈의 요약문 아래에 붙여넣으세요.');
 +    this.done_ = t('report.on_clipboard');
      this.fire('meridian-open-url', this.lastIssueUrl);
    }
  
 diff --git a/chrome/browser/resources/webui_browser/meridian/showcase.html.ts b/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
-index b0232a1860..8d28cde69d 100644
+index 1562896910..8d28cde69d 100644
 --- a/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/showcase.html.ts
 @@ -5,8 +5,8 @@
@@ -945,18 +967,18 @@ index b0232a1860..8d28cde69d 100644
          @click="${this.onOtherClick_}">
        <span class="ic">${icon('external', 17)}</span>
 -      <b>${tr(`Установить ${claudeApp.replace(' for ', ' для ')}`,
--              `Get ${claudeApp}`)}</b>
+-              `Get ${claudeApp}`, `${claudeApp} 다운로드`)}</b>
 -      <em>${tr('Скачать бесплатно, Meridian всё настроит сам.',
--               'Free to download. Meridian sets it up for you.')}</em>
+-               'Free to download. Meridian sets it up for you.', '무료로 다운로드하면 Meridian이 설정해 드립니다.')}</em>
 +      <b>${t('showcase.get_claude', {app: claudeApp})}</b>
 +      <em>${t('showcase.get_claude_sub')}</em>
      </button>
      <button class="card" data-action="ask" id="askInstead"
          @click="${this.onOtherClick_}">
        <span class="ic">${icon('sparkles', 17)}</span>
--      <b>${tr('Спросить об этой странице', 'Ask about this page')}</b>
+-      <b>${tr('Спросить об этой странице', 'Ask about this page', '이 페이지에 관해 질문하기')}</b>
 -      <em>${tr(`Помощник Meridian, прямо здесь (${keyText('⌘J')}).`,
--               `Meridian’s own helper, right here (${keyText('⌘J')}).`)}</em>
+-               `Meridian’s own helper, right here (${keyText('⌘J')}).`, `Meridian의 도우미를 여기에서 사용하세요(${keyText('⌘J')}).`)}</em>
 +      <b>${t('showcase.ask_instead')}</b>
 +      <em>${t('showcase.ask_instead_sub')} (${keyText('⌘J')}).</em>
      </button>
@@ -966,13 +988,13 @@ index b0232a1860..8d28cde69d 100644
          <b>${c.title}</b>
          ${c.id === 'moodboard' ? html`
            <input class="topic" .value="${this.topic_}"
--              aria-label="${tr('Что искать', 'What to look for')}" spellcheck="false"
+-              aria-label="${tr('Что искать', 'What to look for', '살펴볼 내용')}" spellcheck="false"
 +              aria-label="${t('showcase.topic_label')}" spellcheck="false"
                @click="${this.onTopicClick_}" @keydown="${this.onTopicKeydown_}"
                @input="${this.onTopicInput_}">` : html`
            <em>${c.text}</em>`}
 diff --git a/chrome/browser/resources/webui_browser/meridian/showcase.ts b/chrome/browser/resources/webui_browser/meridian/showcase.ts
-index 7251e6599b..b6363351af 100644
+index 3b66d82a84..b6363351af 100644
 --- a/chrome/browser/resources/webui_browser/meridian/showcase.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/showcase.ts
 @@ -14,7 +14,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -996,49 +1018,232 @@ index 7251e6599b..b6363351af 100644
  export function showcaseCards(): ShowcaseCard[] {
    return [
      {id: 'restyle',
--     title: tr('Дать сайту новый вид', 'Give this site a new look'),
+-     title: tr('Дать сайту новый вид', 'Give this site a new look', '사이트 디자인 바꾸기'),
 -     text: tr('Claude переоформит страницу прямо на глазах. Одно слово, и ' +
 -                  'всё вернётся как было.',
--              'Claude restyles the page live. One word puts it back.'),
+-              'Claude restyles the page live. One word puts it back.', 'Claude가 페이지 디자인을 실시간으로 바꿉니다. 한마디로 원래대로 되돌릴 수 있습니다.'),
 +     title: t('showcase.restyle_title'),
 +     text: t('showcase.restyle_text'),
       icon: 'palette'},
      {id: 'moodboard',
 -     title: tr('Найти тренды дизайна на Pinterest',
--               'Find design trends on Pinterest'),
+-               'Find design trends on Pinterest', 'Pinterest에서 디자인 트렌드 찾기'),
 -     text: tr('Шесть примеров в новой папке Moodboard.',
--              'Six references, pinned in a new Moodboard folder.'),
+-              'Six references, pinned in a new Moodboard folder.', '새 Moodboard 폴더에 참고 자료 6개를 고정합니다.'),
 +     title: t('showcase.moodboard_title'),
 +     text: t('showcase.moodboard_text'),
       icon: 'grid'},
      {id: 'critique',
 -     title: tr('Разобрать страницу как опытный дизайнер',
--               'Critique this page like a senior designer'),
+-               'Critique this page like a senior designer', '시니어 디자이너 관점에서 이 페이지 평가하기'),
 -     text: tr('Пять конкретных советов, на странице ничего не меняется.',
--              'Five concrete suggestions, nothing changed.'),
+-              'Five concrete suggestions, nothing changed.', '페이지를 변경하지 않고 구체적인 개선점 5가지를 제안합니다.'),
 +     title: t('showcase.critique_title'),
 +     text: t('showcase.critique_text'),
       icon: 'eye'},
--    {id: 'tidy', title: tr('Разобрать мои вкладки', 'Tidy my tabs'),
+-    {id: 'tidy', title: tr('Разобрать мои вкладки', 'Tidy my tabs', '탭 자동 정리'),
 -     text: tr('Сначала план. Ничего не сдвинется, пока вы не скажете «да».',
--              'A plan first. Nothing moves until you say yes.'),
+-              'A plan first. Nothing moves until you say yes.', '먼저 계획을 보여 드립니다. 동의하기 전에는 탭을 옮기지 않습니다.'),
 -     icon: 'wand'},
 +    {id: 'tidy', title: t('showcase.tidy_title'),
 +     text: t('showcase.tidy_text'), icon: 'wand'},
      {id: 'guide',
--     title: tr('Что ещё умеет Meridian?', 'What else can Meridian do?'),
+-     title: tr('Что ещё умеет Meridian?', 'What else can Meridian do?', 'Meridian으로 또 무엇을 할 수 있나요?'),
 -     text: tr('Короткий рассказ и три вещи, которые можно попробовать сейчас.',
--              'A quick tour, and three things to try now.'),
+-              'A quick tour, and three things to try now.', '주요 기능을 살펴보고 세 가지를 바로 사용해 보세요.'),
 +     title: t('showcase.guide_title'),
 +     text: t('showcase.guide_text'),
       icon: 'sparkles'},
    ];
  }
+diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ko.ts b/chrome/browser/resources/webui_browser/meridian/strings/ko.ts
+index 18ea9d21cc..bb9863e853 100644
+--- a/chrome/browser/resources/webui_browser/meridian/strings/ko.ts
++++ b/chrome/browser/resources/webui_browser/meridian/strings/ko.ts
+@@ -153,7 +153,7 @@ export const ko: Record<string, Entry> = {
+   'settings.close': '닫기',
+   'settings.cancel': '취소',
+   'settings.save': '저장',
+-  'settings.clear': '비우기',
++  'settings.clear': '목록 지우기',
+   'settings.details': '자세히',
+   'settings.remove': '삭제',
+   'settings.add': '추가',
+@@ -327,6 +327,7 @@ export const ko: Record<string, Entry> = {
+   'settings.uploads_never': '항상 차단',
+   'settings.uploads_here': '이곳에는 묻지 않고 업로드합니다.',
+   'settings.ask_again_on': '{site}에서 다시 묻기',
++  'settings.studio': '스튜디오',
+   'settings.show_recent_projects': '최근 프로젝트 표시',
+   'settings.show_recent_projects_desc':
+       'Claude Code, Codex, VS Code, Cursor, Windsurf, JetBrains IDE에서 최근 작업한 폴더입니다. 이 컴퓨터에서 폴더 이름과 시각만 읽으며 대화 내용은 읽지 않습니다.',
+@@ -827,7 +828,7 @@ export const ko: Record<string, Entry> = {
+       'Mail, Slack, Notion 등 다른 앱에서 누른 링크가 기존 브라우저 대신 Meridian에서 열립니다. 언제든지 변경할 수 있습니다.',
+   'onboarding.yes_use_meridian': 'Meridian 사용하기',
+   'onboarding.done_title': '설정을 마쳤습니다',
+-  'onboarding.done_press': '',
++  'onboarding.done_press': '먼저 ',
+   'onboarding.done_after': ' 키를 눌러 새 탭을 열거나 열어 둔 항목을 찾으세요.',
+   'onboarding.import_passwords': '파일에서 비밀번호 가져오기',
+   'onboarding.open_password_manager': '비밀번호 관리자 열기',
+@@ -940,13 +941,43 @@ export const ko: Record<string, Entry> = {
+   // The Boost editor (boost_editor.html.ts, boost_editor.ts). The Improve
+   // with AI words stay in improve_words.ts (their own ru/en switch).
+   'boost.close': '닫기',
++  'boost.name_label': '부스트 이름',
++  'boost.menu': '부스트 메뉴',
++  'boost.reset': '사이트 원래 모습으로 되돌리기',
+   'boost.rename': '이름 변경',
+   'boost.turn_off': '끄기',
+   'boost.turn_on': '켜기',
++  'boost.pad_title': '큰 점은 페이지 전체의 색을, 작은 점은 어두운 영역의 색을 바꿉니다',
++  'boost.dark': '어둡게 또는 밝게',
++  'boost.adjust': '밝기, 대비, 채도',
++  'boost.brightness': '밝기',
++  'boost.contrast': '대비',
++  'boost.saturation': '채도',
++  'boost.no_colour': '색상 없음',
++  'boost.font': '글꼴',
++  'boost.size': '글자 크기 변경',
++  'boost.size_label': '크기',
++  'boost.case': '대소문자',
++  'boost.case_lower': '소문자',
++  'boost.case_upper': '대문자',
++  'boost.case_none': '원래 대소문자 유지',
++  'boost.zap': '요소 숨기기',
++  'boost.zapping': '숨길 요소 선택 중 · Esc로 종료',
+   'boost.zap_show': '다시 보기',
++  'boost.code': '코드',
++  'boost.back': '뒤로',
++  'boost.pick': '화면에서 색상 선택',
++  'boost.apply': '적용 (JavaScript는 다음에 페이지를 열 때 적용됩니다)',
++  'boost.delete': '부스트 삭제',
++  'boost.delete_confirm': '다시 클릭해 삭제',
++  'boost.no_eyedropper': '여기서는 색상 추출기를 사용할 수 없습니다.',
+   'boost.applied': '적용했습니다.',
++  'boost.applied_js': '적용했습니다. JavaScript는 다음에 페이지를 열 때 실행됩니다.',
+   'boost.terminal_failed': '터미널을 열지 못했습니다.',
++  'boost.finish_signin': '방금 열린 터미널 창에서 {name} 로그인을 완료하세요.',
+   'boost.waiting_signin': '로그인 대기 중…',
++  'boost.signin_to_use': 'AI를 사용하려면 {name}에 로그인하세요',
++  'boost.improve_with': '{name}로 방해 요소 숨기기',
+   // The "magic in progress" pill of Improve with AI (boost_magic.html.ts,
+   // boost_magic.ts) — the fallback words when the state carries none.
+   'boost_magic.done': '완료',
+@@ -961,35 +992,90 @@ export const ko: Record<string, Entry> = {
+       '하나를 선택하면 Meridian이 페이지를 준비하고 요청을 입력한 상태로 Claude를 엽니다. Enter 키를 누른 다음 ‘허용’를 선택하세요.',
+   'try_claude.restart_title': 'Claude를 다시 시작해야 합니다',
+   'try_claude.restart_p1':
+-      'Claude가 Meridian을 사용할 수 있도록 종료 후 다시 열립니다. 저장하지 않은 작업이 있으면 Claude가 먼저 확인을 요청합니다.',
++      'Meridian을 사용할 수 있도록 Claude를 다시 시작합니다. 저장하지 않은 내용이 있으면 Claude가 먼저 확인합니다.',
++  'try_claude.restart_p2_a': '요청이 입력되어 있습니다. ',
++  'try_claude.restart_p2_b': ' 키를 누르세요. 처음 사용할 때 Claude가 Meridian 사용 권한을 요청하면 ',
+   'try_claude.restart_small':
+-      '실제 문구는 조금 다를 수 있습니다. Claude가 변경을 적용하기 전에 Meridian에서도 권한을 요청하면 허용해 주세요.',
++      '실제 안내 문구는 조금 다를 수 있습니다. Claude가 변경하기 전에 Meridian에서도 권한을 요청하면 허용하세요.',
+   'try_claude.not_now': '나중에',
+   'try_claude.restarting': '다시 시작 중…',
+   'try_claude.restart': 'Claude 다시 시작',
++  'try_claude.sent_ok': 'Claude에 요청을 전달했습니다',
++  'try_claude.sent_bad': 'Claude를 열지 못했습니다',
+   // The report sheet (report.html.ts, report.ts). The report's own body
+   // stays as the C++ side writes it.
+   'report.title': '문제 신고',
+   'report.close': '닫기',
++  'report.sub':
++      '개발자가 문제의 원인을 파악할 수 있도록 아래 신고 내용을 확인하고 필요한 부분을 수정하세요. 내용을 복사하거나 파일로 저장하거나 GitHub에 이슈를 등록할 수 있습니다.',
++  'report.what_happened': '어떤 문제가 발생했나요?',
++  'report.happened_placeholder': '페이지에 관해 질문했더니 OpenCode에서 오류가 발생했습니다.',
++  'report.details_label': '신고에 포함되는 추가 정보',
++  'report.loading': '버전 정보와 최근 오류를 수집하는 중…',
++  'report.included': '포함되는 정보',
++  'report.included_list':
++      '직접 입력한 내용, Meridian과 운영체제 버전, 설정 › AI에서 선택한 항목, Meridian이 찾은 AI 및 코딩 에이전트의 이름과 버전, Meridian의 최근 오류',
++  'report.never_included': '제외되는 정보',
++  'report.never_included_list':
++      '탭과 탭 주소, 페이지 내용, 방문 기록, 쿠키, 비밀번호, API 키와 토큰, 파일 내용, 이름과 이메일 주소는 제외됩니다. 홈 폴더 경로는 ~로 표시됩니다.',
++  'report.nothing_sent': '어떤 정보도 자동으로 전송되지 않습니다.',
++  'report.issue': 'GitHub에서 이슈 작성',
++  'report.save': '파일로 저장…',
++  'report.copy': '신고 내용 복사',
++  'report.copied': '복사했습니다. 개발자에게 보낼 채팅이나 이메일에 붙여넣으세요.',
++  'report.saved': '저장했습니다. 채팅으로 개발자에게 파일을 보내세요.',
++  'report.on_clipboard': '신고 내용 전체를 복사했습니다. 이슈의 요약문 아래에 붙여넣으세요.',
+   // The space theme editor (theme_editor.html.ts).
+   'theme.editor_label': '스페이스 테마 수정',
+   'theme.colour': '색상',
++  'theme.gradient': '그라데이션',
++  'theme.second_colour': '두 번째 색상',
++  'theme.grain': '입자 효과',
++  'theme.icon': '아이콘',
++  'theme.no_icon': '아이콘 없음',
+   'theme.cancel': '취소',
+   'theme.done': '완료',
+   // The drawing of the window macOS itself shows (mac_ask.html.ts,
+   // mac_ask.ts): a paraphrase of its words, so they are no surprise.
+   'mac_ask.password': '암호:',
++  'mac_ask.why': 'Meridian에 권한을 허용하면 웹사이트에서 사용자에게 접근 권한을 요청할 수 있습니다.',
++  'mac_ask.camera_title': '‘Meridian’에서 카메라에 접근하려고 합니다.',
++  'mac_ask.mic_title': '‘Meridian’에서 마이크에 접근하려고 합니다.',
++  'mac_ask.location_title': '‘Meridian’에서 현재 위치를 사용하려고 합니다.',
++  'mac_ask.notifications_title': '‘Meridian’ 알림',
++  'mac_ask.notifications_text': '알림에 경고, 사운드 및 아이콘 배지가 포함될 수 있습니다.',
++  'mac_ask.screen_title': '‘Meridian’을 종료해야 화면 기록을 시작할 수 있습니다.',
+   'mac_ask.screen_later': '나중에',
++  'mac_ask.screen_quit': '종료 및 다시 열기',
++  'mac_ask.dont_allow': '허용 안 함',
+   'mac_ask.allow': '허용',
+   'mac_ask.always_allow': '항상 허용',
+   'mac_ask.deny': '거부',
++  'mac_ask.keychain_title':
++      'Meridian이 키체인의 ‘{app} Safe Storage’에 저장된 기밀 정보를 사용하려고 합니다.',
++  'mac_ask.keychain_text': '허용하려면 ‘로그인’ 키체인 암호를 입력하세요.',
+   'system_ask.continue': '계속',
+   'system_ask.got_it': '확인',
++  // The drawing of Claude's question (allow_mock.html.ts).
++  'allow_mock.title': 'Claude가 Meridian을 사용하도록 허용할까요?',
++  'allow_mock.text': '탭 열기, 페이지 읽기…',
+   'allow_mock.deny': '거부',
+   'allow_mock.allow': '허용',
++  // The AI consent card (ai_consent.html.ts).
++  'ai_consent.title_a': '전송 대상 · ',
++  'ai_consent.body':
++      'Meridian의 AI 기능은 질문 내용과 작업에 사용하는 페이지 또는 탭을 이 온라인 서비스로 보냅니다. 아직 전송된 내용은 없습니다.',
++  'ai_consent.hint': 'Meridian이 선택을 기억합니다. 설정 › AI에서 변경할 수 있습니다.',
+   'ai_consent.send': '보내기',
++  'ai_consent.always': '다시 묻지 않고 항상 보내기',
+   'ai_consent.other': '다른 AI 사용…',
++  'ai_consent.off': 'AI 기능 끄기',
+   'ai_consent.cancel': '취소',
++  // The update sheet (update_sheet.html.ts).
++  'update.ready_title': 'Meridian {version} 업데이트 준비 완료',
++  'update.ready_sub': '현재 버전은 {current}입니다. Meridian을 다시 시작하면 열려 있던 탭이 복원됩니다.',
++  'update.fixes': '오류 수정 및 기능 개선',
++  'update.changelog': '전체 변경 내역',
+   'update.later': '나중에',
+   'update.restarting': '다시 시작 중…',
+   'update.restart': '지금 다시 시작',
+@@ -998,5 +1084,15 @@ export const ko: Record<string, Entry> = {
+   'showcase.get_claude': '{app} 다운로드',
+   'showcase.get_claude_sub': '무료이며 Meridian이 설정해 드립니다.',
+   'showcase.ask_instead': '이 페이지에 관해 질문하기',
++  'showcase.topic_label': '살펴볼 내용',
++  'showcase.restyle_title': '사이트 디자인 바꾸기',
++  'showcase.restyle_text': 'Claude가 페이지 디자인을 실시간으로 바꿉니다. 한마디로 원래대로 되돌릴 수 있습니다.',
++  'showcase.moodboard_title': 'Pinterest에서 디자인 트렌드 찾기',
++  'showcase.moodboard_text': '새 Moodboard 폴더에 참고 자료 6개를 고정합니다.',
++  'showcase.critique_title': '시니어 디자이너 관점에서 이 페이지 평가하기',
++  'showcase.critique_text': '페이지를 변경하지 않고 구체적인 개선점 5가지를 제안합니다.',
++  'showcase.tidy_title': '탭 자동 정리',
++  'showcase.tidy_text': '먼저 계획을 보여 드립니다. 동의하기 전에는 탭을 옮기지 않습니다.',
+   'showcase.guide_title': 'Meridian에서 또 무엇을 할 수 있나요?',
++  'showcase.guide_text': '주요 기능을 살펴보고 세 가지를 바로 사용해 보세요.',
+ };
 diff --git a/chrome/browser/resources/webui_browser/meridian/system_ask.ts b/chrome/browser/resources/webui_browser/meridian/system_ask.ts
-index 2233efe0d8..ad7cfc9b34 100644
+index 29f413e7c1..63b71147ef 100644
 --- a/chrome/browser/resources/webui_browser/meridian/system_ask.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/system_ask.ts
-@@ -18,6 +18,7 @@ import './mac_ask.js';
+@@ -19,6 +19,7 @@ import './mac_ask.js';
  
  import {getCss} from './system_ask.css.js';
  import {getHtml} from './system_ask.html.js';
@@ -1046,7 +1251,7 @@ index 2233efe0d8..ad7cfc9b34 100644
  
  export interface SystemAskText {
    title: string;
-@@ -33,86 +34,75 @@ export interface SystemAskText {
+@@ -34,7 +35,7 @@ export interface SystemAskText {
    ok: string;
  }
  
@@ -1054,6 +1259,10 @@ index 2233efe0d8..ad7cfc9b34 100644
 +const PRIVACY = () => t('system_ask.privacy');
  
  export function systemAskText(kind: string): SystemAskText {
+   if (isKorean()) {
+@@ -82,82 +83,71 @@ export function systemAskText(kind: string): SystemAskText {
+     };
+   }
    const device = (what: string, pane: string): SystemAskText => ({
 -    title: `Your Mac will ask about the ${what}`,
 +    title: t('system_ask.ask_about', {what}),
@@ -1167,10 +1376,14 @@ index 2233efe0d8..ad7cfc9b34 100644
    }
  }
 diff --git a/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts b/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts
-index 63cf5940c1..5222ab5e67 100644
+index 2d88573575..5222ab5e67 100644
 --- a/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/theme_editor.html.ts
-@@ -5,13 +5,14 @@
+@@ -2,17 +2,17 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {icon} from './icons.js';
@@ -1181,66 +1394,70 @@ index 63cf5940c1..5222ab5e67 100644
    return html`<!--_html_template_start_-->
  ${this.space_ ? html`
    <div id="overlay" @mousedown="${this.onOverlayMousedown_}">
--    <div id="card" role="dialog" aria-label="Edit space theme"
+-    <div id="card" role="dialog" aria-label="${ko('Edit space theme', '스페이스 테마 수정')}"
 +    <div id="card" role="dialog" aria-label="${t('theme.editor_label')}"
          @keydown="${this.onCardKeydown_}">
        <div id="preview"
            style="--a:${this.space_.color};--b:${this.space_.color2}">
-@@ -27,7 +28,7 @@ ${this.space_ ? html`
+@@ -28,7 +28,7 @@ ${this.space_ ? html`
        <div class="body">
          <input id="name" class="name" .value="${this.space_.name}"
              spellcheck="false" maxlength="40" @input="${this.onNameInput_}">
--        <div class="label">Colour</div>
+-        <div class="label">${ko('Colour', '색상')}</div>
 +        <div class="label">${t('theme.colour')}</div>
          <div class="swatches">
            ${this.swatches_.map(s => html`
              <button class="sw ${s.on ? 'on' : ''}" data-index="${s.index}"
-@@ -37,21 +38,22 @@ ${this.space_ ? html`
+@@ -38,21 +38,22 @@ ${this.space_ ? html`
          <div class="custom">
            <label class="pick"><input type="color" id="color"
                .value="${this.space_.color}" @input="${this.onColorInput_}">
--            <span>Colour</span></label>
+-            <span>${ko('Colour', '색상')}</span></label>
 +            <span>${t('theme.colour')}</span></label>
            <label class="check-line"><input type="checkbox" id="gradient"
                .checked="${this.gradient_}" @change="${this.onGradientChange_}">
--            Gradient</label>
+-            ${ko('Gradient', '그라데이션')}</label>
 +            ${t('theme.gradient')}</label>
            <label class="pick ${this.gradient_ ? '' : 'off'}"><input type="color"
                id="color2" .value="${this.space_.color2}"
--              @input="${this.onColor2Input_}"><span>Second colour</span></label>
+-              @input="${this.onColor2Input_}"><span>${ko('Second colour', '두 번째 색상')}</span></label>
 +              @input="${this.onColor2Input_}"><span>${
 +              t('theme.second_colour')}</span></label>
            <label class="check-line"><input type="checkbox" id="grain"
                .checked="${this.space_.grain}" @change="${this.onGrainChange_}">
--            Grain</label>
+-            ${ko('Grain', '입자 효과')}</label>
 +            ${t('theme.grain')}</label>
          </div>
--        <div class="label">Icon</div>
+-        <div class="label">${ko('Icon', '아이콘')}</div>
 +        <div class="label">${t('theme.icon')}</div>
          <div class="emoji">
            <button class="em none ${this.noIcon_ ? 'on' : ''}" data-emoji=""
--              title="No icon" @click="${this.onEmojiClick_}">
+-              title="${ko('No icon', '아이콘 없음')}" @click="${this.onEmojiClick_}">
 +              title="${t('theme.no_icon')}" @click="${this.onEmojiClick_}">
              ${icon('x', 14)}</button>
            ${this.emoji_.map(e => html`
              <button class="em ${e.on ? 'on' : ''}" data-emoji="${e.emoji}"
-@@ -59,9 +61,9 @@ ${this.space_ ? html`
+@@ -60,9 +61,9 @@ ${this.space_ ? html`
          </div>
          <div class="actions">
            <button id="cancel" class="btn" @click="${this.onCancelClick_}">
--            Cancel</button>
+-            ${ko('Cancel', '취소')}</button>
 +            ${t('theme.cancel')}</button>
            <button id="done" class="btn accent" @click="${this.onDoneClick_}">
--            Done</button>
+-            ${ko('Done', '완료')}</button>
 +            ${t('theme.done')}</button>
          </div>
        </div>
      </div>
 diff --git a/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts b/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts
-index 21cf1b2b8b..7b7f8718e7 100644
+index 5d0a251478..7b7f8718e7 100644
 --- a/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/try_claude.html.ts
-@@ -5,6 +5,7 @@
+@@ -2,10 +2,10 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {icon} from './icons.js';
@@ -1248,74 +1465,73 @@ index 21cf1b2b8b..7b7f8718e7 100644
  import type {MeridianTryClaudeElement} from './try_claude.js';
  
  export function getHtml(this: MeridianTryClaudeElement) {
-@@ -13,14 +14,13 @@ ${this.mode === 'sheet' ? html`
+@@ -14,13 +14,13 @@ ${this.mode === 'sheet' ? html`
    <div class="scrim" @click="${this.onScrimClick_}"
        @keydown="${this.onKeydown_}">
      <div class="sheet" role="dialog" aria-modal="true"
--        aria-label="Try with Claude" @click="${this.onSheetClick_}">
+-        aria-label="${ko('Try with Claude', 'Claude로 해보기')}" @click="${this.onSheetClick_}">
 +        aria-label="${t('try_claude.title')}" @click="${this.onSheetClick_}">
        <div class="head">
--        <h3>Try with Claude</h3>
--        <button id="close" class="x" title="Close"
+-        <h3>${ko('Try with Claude', 'Claude로 해보기')}</h3>
+-        <button id="close" class="x" title="${ko('Close', '닫기')}"
 +        <h3>${t('try_claude.title')}</h3>
 +        <button id="close" class="x" title="${t('try_claude.close')}"
              @click="${this.onCloseClick_}">${icon('x', 14)}</button>
        </div>
--      <p class="sub">Pick one. Meridian gets the page ready and opens
--        Claude with your request typed in: press Enter, then Allow.</p>
+-      <p class="sub">${ko('Pick one. Meridian gets the page ready and opens Claude with your request typed in: press Enter, then Allow.', '항목을 선택하면 Meridian이 페이지를 준비하고 요청을 입력한 상태로 Claude를 엽니다. Enter 키를 누른 다음 ‘허용’을 선택하세요.')}</p>
 +      <p class="sub">${t('try_claude.sub')}</p>
        <meridian-showcase id="cards"></meridian-showcase>
      </div>
    </div>` : ''}
-@@ -28,21 +28,19 @@ ${this.mode === 'restart' ? html`
+@@ -28,17 +28,19 @@ ${this.mode === 'restart' ? html`
    <div class="scrim" @keydown="${this.onKeydown_}">
      <div class="card" role="dialog" aria-modal="true"
          aria-labelledby="restartTitle">
--      <h3 id="restartTitle">Claude needs a quick restart</h3>
--      <p>Claude closes and opens again so it can use Meridian. If
--        something there isn’t saved, Claude asks first.</p>
--      <p>Your request will be waiting: press <b>Enter</b>. The first
--        time, Claude asks to use Meridian. Click <b>Allow</b>.</p>
+-      <h3 id="restartTitle">${ko('Claude needs a quick restart', 'Claude를 다시 시작해야 합니다')}</h3>
+-      <p>${ko('Claude closes and opens again so it can use Meridian. If something there isn’t saved, Claude asks first.', 'Meridian을 사용할 수 있도록 Claude를 다시 시작합니다. 저장하지 않은 내용이 있으면 Claude가 먼저 확인합니다.')}</p>
+-      <p>${ko('Your request will be waiting: press ', '요청이 입력되어 있습니다. ')}<b>Enter</b>${ko('. The first time, Claude asks to use Meridian. Click ', ' 키를 누르세요. 처음 사용할 때 Claude가 Meridian 사용 권한을 요청하면 ')}<b>${ko('Allow', '허용')}</b>${ko('.', '을 선택하세요.')}</p>
 +      <h3 id="restartTitle">${t('try_claude.restart_title')}</h3>
 +      <p>${t('try_claude.restart_p1')}</p>
 +      <p>${t('try_claude.restart_p2_a')}<b>Enter</b>${
 +          t('try_claude.restart_p2_b')}<b>${t('allow_mock.allow')}</b>.</p>
        <meridian-allow-mock></meridian-allow-mock>
--      <p class="small">Its words may differ a little. Meridian may ask
--        too before Claude changes something here: Allow that as
--        well.</p>
+-      <p class="small">${ko('Its words may differ a little. Meridian may ask too before Claude changes something here: Allow that as well.', '실제 안내 문구는 조금 다를 수 있습니다. Claude가 변경하기 전에 Meridian에서도 권한을 요청하면 허용하세요.')}</p>
 +      <p class="small">${t('try_claude.restart_small')}</p>
        <div class="actions">
          <button id="restartLater" class="btn ghost"
--            @click="${this.onCloseClick_}">Not now</button>
+-            @click="${this.onCloseClick_}">${ko('Not now', '나중에')}</button>
 +            @click="${this.onCloseClick_}">${t('try_claude.not_now')}</button>
          <button id="restartGo" class="btn primary"
              ?disabled="${this.busy_}" @click="${this.onRestartClick_}">
--          ${this.busy_ ? 'Restarting…' : 'Restart Claude'}</button>
+-          ${this.busy_ ? ko('Restarting…', '다시 시작 중…') : ko('Restart Claude', 'Claude 다시 시작')}</button>
 +          ${this.busy_ ? t('try_claude.restarting') :
 +                        t('try_claude.restart')}</button>
        </div>
      </div>
    </div>` : ''}
-@@ -50,10 +48,11 @@ ${this.mode === 'sent' ? html`
+@@ -46,10 +48,11 @@ ${this.mode === 'sent' ? html`
    <div id="sent" class="toast ${this.ok_ ? '' : 'bad'}" role="status">
      <span class="mark"></span>
      <div class="words">
--      <b>${this.ok_ ? 'Over to Claude' : 'Claude didn’t open'}</b>
+-      <b>${this.ok_ ? ko('Over to Claude', 'Claude에 요청을 전달했습니다') : ko('Claude didn’t open', 'Claude를 열지 못했습니다')}</b>
 +      <b>${this.ok_ ? t('try_claude.sent_ok') : t('try_claude.sent_bad')}</b>
        <span id="sentText">${this.message_}</span>
      </div>
--    <button class="x" title="Close" @click="${this.onCloseClick_}">
+-    <button class="x" title="${ko('Close', '닫기')}" @click="${this.onCloseClick_}">
 +    <button class="x" title="${t('try_claude.close')}"
 +        @click="${this.onCloseClick_}">
        ${icon('x', 12)}</button>
    </div>` : ''}
  <!--_html_template_end_-->`;
 diff --git a/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts b/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts
-index a3821d4396..0ce32a5a42 100644
+index 16c075aca9..0ce32a5a42 100644
 --- a/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/update_sheet.html.ts
-@@ -5,6 +5,7 @@
+@@ -2,10 +2,10 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import {ko} from './improve_words.js';
  import {html} from '//resources/lit/v3_0/lit.rollup.js';
  
  import {icon} from './icons.js';
@@ -1323,13 +1539,12 @@ index a3821d4396..0ce32a5a42 100644
  import {renderMarkdown} from './markdown.js';
  import type {MeridianUpdateSheetElement} from './update_sheet.js';
  
-@@ -16,25 +17,27 @@ export function getHtml(this: MeridianUpdateSheetElement) {
+@@ -17,24 +17,27 @@ export function getHtml(this: MeridianUpdateSheetElement) {
      <header>
        <span class="badge">${icon('sparkles', 18)}</span>
        <div>
--        <div id="title">Meridian ${this.state_?.version} is ready</div>
--        <div class="sub">You have ${this.state_?.current}. Meridian quits and
--          opens again with your tabs.</div>
+-        <div id="title">${ko(`Meridian ${this.state_?.version} is ready`, `Meridian ${this.state_?.version} 업데이트 준비 완료`)}</div>
+-        <div class="sub">${ko(`You have ${this.state_?.current}. Meridian quits and opens again with your tabs.`, `현재 버전은 ${this.state_?.current}입니다. Meridian을 다시 시작하면 열려 있던 탭이 복원됩니다.`)}</div>
 +        <div id="title">${
 +            t('update.ready_title', {version: this.state_?.version || ''})}</div>
 +        <div class="sub">${
@@ -1338,21 +1553,21 @@ index a3821d4396..0ce32a5a42 100644
      </header>
      <div id="notes" class="notes">
        ${!this.notes_() ? html`
--        <p class="muted">Fixes and improvements.</p>` :
+-        <p class="muted">${ko('Fixes and improvements.', '오류 수정 및 기능 개선')}</p>` :
 +        <p class="muted">${t('update.fixes')}</p>` :
          html`${renderMarkdown(this.notes_())}`}
      </div>
      <footer>
        <a id="changelog" href="#" @click="${this.onChangelogClick_}">
--        Full changelog</a>
+-        ${ko('Full changelog', '전체 변경 내역')}</a>
 +        ${t('update.changelog')}</a>
        <div class="grow"></div>
        <button id="later" class="btn" @click="${this.onLaterClick_}">
--        Later</button>
+-        ${ko('Later', '나중에')}</button>
 +        ${t('update.later')}</button>
        <button id="restart" class="btn primary" ?disabled="${this.restarting_}"
            @click="${this.onRestartClick_}">
--        ${this.restarting_ ? 'Restarting…' : 'Restart now'}</button>
+-        ${this.restarting_ ? ko('Restarting…', '다시 시작 중…') : ko('Restart now', '지금 다시 시작')}</button>
 +        ${this.restarting_ ? t('update.restarting') :
 +                            t('update.restart')}</button>
      </footer>
