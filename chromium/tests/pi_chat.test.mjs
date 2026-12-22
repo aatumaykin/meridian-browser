@@ -346,6 +346,35 @@ test('Pi in Ask: New chat starts a fresh Pi session', async () => {
   }
 });
 
+test('Pi in Ask: the conversation is the profile\u2019s — another tab leaves the panel alone', async () => {
+  const { b, log, bin, home } = await askSession();
+  try {
+    await send(b, 'one');
+    await consent(b);
+    await b.waitFor(`${lastAnswer}?.includes('one')`, 15000);
+    // Another tab: the panel and its conversation stay exactly as they are
+    // (a text chat steps aside with its tab; Pi's does not).
+    const first = (await b.eval(`[...app.$.tabstrip.tabs_.values()].map(t => t.id)`))[0];
+    await b.eval(`app.$.tabstrip.openUrl('about:blank')`);
+    await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 2`);
+    assert.equal(await b.eval(`app.$.ask.open`), true, 'the panel stays open on another tab');
+    assert.equal(await b.eval(`${AK}.querySelectorAll('.msg.user').length`), 1, 'the conversation stays');
+    // Back to the first tab: still the same conversation, still open.
+    await b.eval(`app.$.tabstrip.activateTab(${JSON.stringify(first)})`);
+    await b.waitFor(`[...app.$.tabstrip.tabs_.values()].find(t => t.isActive)?.id === ${JSON.stringify(first)}`);
+    assert.equal(await b.eval(`app.$.ask.open`), true);
+    assert.equal(await b.eval(`${AK}.querySelectorAll('.msg.user').length`), 1);
+    // And it goes on: the next question joins the same conversation.
+    await send(b, 'two');
+    await b.waitFor(`${lastAnswer}?.includes('two')`, 15000);
+    assert.equal(await b.eval(`${AK}.querySelectorAll('.msg.user').length`), 2, 'one conversation, both questions');
+  } finally {
+    await b.close();
+    fs.rmSync(bin, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('Pi in Ask: a question from an extension is a card in the panel, answered back; closed panel keeps it', async () => {
   const { b, log, bin, home } = await askSession();
   try {
