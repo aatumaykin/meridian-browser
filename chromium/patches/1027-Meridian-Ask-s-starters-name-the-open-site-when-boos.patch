@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Wed, 23 Dec 2026 00:39:47 +0300
+Subject: [PATCH 602/602] Meridian: Ask's starters name the open site when boost
+ replies arrive out of order
+
+The Ask panel learns the open site in refreshHost_() and keeps it until
+the tab changes or the pointer enters the log. GetBoost computes its
+reply when the message arrives but holds it until the local agents are
+detected (ai::AIService::WhenDetected), so two refreshes in a row (the
+panel opens, then the startup tab closes) can be answered in the
+opposite order, and the panel is left naming a tab that is already gone
+(ask_starters sees its old host there). The newest request wins now: a
+reply to an older one is dropped.
+---
+ .../browser/resources/webui_browser/meridian/ask.ts  | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/chrome/browser/resources/webui_browser/meridian/ask.ts b/chrome/browser/resources/webui_browser/meridian/ask.ts
+index 86f604159d..3be64f8010 100644
+--- a/chrome/browser/resources/webui_browser/meridian/ask.ts
++++ b/chrome/browser/resources/webui_browser/meridian/ask.ts
+@@ -179,6 +179,8 @@ export class MeridianAskElement extends CrLitElement {
+   protected accessor who_: string = '';
+   // The active tab's site, for the suggestions ("": not a website).
+   protected accessor host_: string = '';
++  // The latest GetBoost asked for it: a reply to an older one is dropped.
++  private hostRequest_: number = 0;
+ 
+   private readonly handler_: SidebarHandlerInterface =
+       browserProxyFactory.getInstance().handler;
+@@ -657,7 +659,17 @@ export class MeridianAskElement extends CrLitElement {
+   }
+ 
+   private async refreshHost_() {
++    // GetBoost answers once the local agents are detected, so two asks in a
++    // row can be answered in the opposite order: the newest ask wins, the
++    // older reply names a tab that is already gone.
++    // REVIEW-ME: I assume a dropped reply never carries a host the panel
++    // still needs — the newest request always sees the current tab; is that
++    // right?
++    const request = ++this.hostRequest_;
+     const {state} = await this.handler_.getBoost();
++    if (request !== this.hostRequest_) {
++      return;
++    }
+     this.host_ = state.host;
+   }
+ 

@@ -48,7 +48,7 @@ written baseline of the few technical ones left.
  .../webui_browser/meridian/mission.html.ts    |   62 +-
  .../webui_browser/meridian/mission.ts         |   94 +-
  .../webui_browser/meridian/onboarding.html.ts |  297 +---
- .../webui_browser/meridian/onboarding.ts      |  252 +--
+ .../webui_browser/meridian/onboarding.ts      |  253 +--
  .../webui_browser/meridian/settings.html.ts   |  614 ++++---
  .../webui_browser/meridian/settings.ts        |  380 +++--
  .../webui_browser/meridian/settings_index.ts  |  352 ++--
@@ -56,13 +56,13 @@ written baseline of the few technical ones left.
  .../webui_browser/meridian/sidebar.ts         |   68 +-
  .../meridian/site_control.html.ts             |   49 +-
  .../webui_browser/meridian/site_control.ts    |   44 +-
- .../webui_browser/meridian/strings/en.ts      | 1448 ++++++++++++++++
- .../webui_browser/meridian/strings/ko.ts      | 1002 +++++++++++
- .../webui_browser/meridian/strings/ru.ts      | 1493 +++++++++++++++++
+ .../webui_browser/meridian/strings/en.ts      | 1451 ++++++++++++++++
+ .../webui_browser/meridian/strings/ko.ts      | 1004 +++++++++++
+ .../webui_browser/meridian/strings/ru.ts      | 1499 +++++++++++++++++
  .../webui_browser/meridian/tab_row.html.ts    |   11 +-
  .../webui_browser/meridian/tab_row.ts         |    4 +-
  .../webui_browser/meridian/tidy.html.ts       |   36 +-
- 37 files changed, 5312 insertions(+), 1618 deletions(-)
+ 37 files changed, 5324 insertions(+), 1618 deletions(-)
  create mode 100644 chrome/browser/resources/webui_browser/meridian/i18n.ts
  create mode 100644 chrome/browser/resources/webui_browser/meridian/strings/en.ts
  create mode 100644 chrome/browser/resources/webui_browser/meridian/strings/ko.ts
@@ -2568,7 +2568,7 @@ index c306342903..9f4ab5e051 100644
        </div>
      </div>` : ''}
 diff --git a/chrome/browser/resources/webui_browser/meridian/onboarding.ts b/chrome/browser/resources/webui_browser/meridian/onboarding.ts
-index 5f7a89b968..9ccde0eab1 100644
+index 5f7a89b968..87e91894ad 100644
 --- a/chrome/browser/resources/webui_browser/meridian/onboarding.ts
 +++ b/chrome/browser/resources/webui_browser/meridian/onboarding.ts
 @@ -26,7 +26,8 @@ import './showcase.js';
@@ -2916,7 +2916,7 @@ index 5f7a89b968..9ccde0eab1 100644
      }
      // The space bar says once what its icons are (sidebar.ts).
      if (ok && this.source_ === 'arc') {
-@@ -1362,41 +1298,35 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1362,41 +1298,36 @@ export class MeridianOnboardingElement extends CrLitElement {
        const {imported, passwords, cards, error} =
            await this.handler_.importArcLogins(this.source_, options);
        const more = [
@@ -2955,7 +2955,8 @@ index 5f7a89b968..9ccde0eab1 100644
 -                  tr(`Входы на сайты не перенеслись: ${name} открыт. Полностью закройте ${name}, включая фоновые процессы, и повторите импорт: ${path}.`,
 -                     `Sign-ins weren’t brought over: ${name} is open. Quit ${name}, including background processes, then retry from ${path}.`,
 -                     `${name} 브라우저가 열려 있어 로그인 정보를 가져오지 못했습니다. 백그라운드 프로세스를 포함해 ${name}을(를) 완전히 종료한 다음 ${path} 메뉴에서 다시 시도하세요.`)) :
-+              t('onboarding.logins_busy', {name, where: path}) :
++              t(isMac ? 'onboarding.logins_busy' : 'onboarding.logins_busy_bg',
++                {name, where: path}) :
            !imported && (!error || error === 'no-data') ?
 -              [tr('Входы на сайты не перенеслись. Войдите снова.',
 -                  'No sign-ins were imported. Sign in again.',
@@ -2978,7 +2979,7 @@ index 5f7a89b968..9ccde0eab1 100644
        this.passwordsFile_ = error === 'app-bound' && !passwords;
      }
      // History, permissions, sites' data and the rest: nothing to ask.
-@@ -1427,11 +1357,9 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1427,11 +1358,9 @@ export class MeridianOnboardingElement extends CrLitElement {
            notes.push(tr('Не удалось перенести историю.', 'History could not be imported.', '방문 기록을 가져오지 못했습니다.'));
          }
        } else if (!result.error) {
@@ -2993,7 +2994,7 @@ index 5f7a89b968..9ccde0eab1 100644
        }
      }
      if (ok && this.source_ === 'yandex') {
-@@ -1450,11 +1378,9 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1450,11 +1379,9 @@ export class MeridianOnboardingElement extends CrLitElement {
    }
  
    private async suggest_() {
@@ -3007,7 +3008,7 @@ index 5f7a89b968..9ccde0eab1 100644
      const [{proposal: local}] = await Promise.all([
        this.handler_.proposeSetup(
            this.useApps_, this.heroDone_ ? this.heroPersona_ : ''),
-@@ -1468,7 +1394,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1468,7 +1395,7 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (this.asksAi_()) {
        this.lines_ = [
          ...this.lines_,
@@ -3016,7 +3017,7 @@ index 5f7a89b968..9ccde0eab1 100644
        ];
        const {proposal: tailored} =
            await this.handler_.tailorSetup(this.aiProvider_);
-@@ -1482,9 +1408,9 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1482,9 +1409,9 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (proposal.seenApps.length) {
        this.lines_ = [
          ...this.lines_,
@@ -3029,7 +3030,7 @@ index 5f7a89b968..9ccde0eab1 100644
        ];
      }
      await new Promise(r => setTimeout(r, 600));
-@@ -1507,7 +1433,7 @@ export class MeridianOnboardingElement extends CrLitElement {
+@@ -1507,7 +1434,7 @@ export class MeridianOnboardingElement extends CrLitElement {
      if (!p) {
        return this.advance_();
      }
@@ -6408,10 +6409,10 @@ index 26daa648db..7f733cddb1 100644
    protected async onTranslateClick_() {
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/en.ts b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
 new file mode 100644
-index 0000000000..3c40178a58
+index 0000000000..31744e0cfc
 --- /dev/null
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
-@@ -0,0 +1,1448 @@
+@@ -0,0 +1,1451 @@
 +// Copyright 2026 The Meridian Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -7533,15 +7534,18 @@ index 0000000000..3c40178a58
 +          'open {name}’s data (it may have changed). Open {name} once, then ' +
 +          'try again from {where}.',
 +  'onboarding.logins_busy':
-+      'Sign-ins weren’t brought over: {name} is open. Close every {name} window, then try again from {where}.',
++      'Sign-ins weren’t brought over: {name} is open. Quit {name} ' +
++          '(⌘Q), then retry from {where}.',
++  'onboarding.logins_busy_bg':
++      'Sign-ins weren’t brought over: {name} is open. Quit {name}, ' +
++          'including background processes, then retry from {where}.',
 +  'onboarding.logins_read_failed': '{name}’s sign-ins couldn’t be read.',
 +  'onboarding.still_signed_in':
 +      'You’re still signed in to your sites ({what} brought over).',
 +  'onboarding.history_came_too': 'Your history and the rest came too.',
 +  'onboarding.yandex_passwords':
-+      'Yandex Browser locks its passwords with a key of its own, so ' +
-+          'Meridian can’t read them. If Yandex Browser can save them to a ' +
-+          'file, you can import that file here.',
++      'Yandex Browser locks its passwords with a key of its own. Export ' +
++          'them to CSV, then choose the file for the matching profile.',
 +  'onboarding.skipped_pinned':
 +      {one: '{n} pinned tab stayed behind: it’s a chrome:, file: or ' +
 +              'javascript: link, not a web page.',
@@ -7862,10 +7866,10 @@ index 0000000000..3c40178a58
 +};
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ko.ts b/chrome/browser/resources/webui_browser/meridian/strings/ko.ts
 new file mode 100644
-index 0000000000..18ea9d21cc
+index 0000000000..4b626012aa
 --- /dev/null
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/ko.ts
-@@ -0,0 +1,1002 @@
+@@ -0,0 +1,1004 @@
 +// Copyright 2026 The Meridian Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -8762,12 +8766,14 @@ index 0000000000..18ea9d21cc
 +  'onboarding.logins_decrypt':
 +      '로그인 정보를 가져오지 못했습니다. ‘{name} Safe Storage’ 키로 {name}의 데이터를 열 수 없습니다. 키가 변경되었을 수 있습니다. {name} 브라우저를 한 번 연 다음 {where} 메뉴에서 다시 시도하세요.',
 +  'onboarding.logins_busy':
-+      '{name} 브라우저가 열려 있어 로그인 정보를 가져오지 못했습니다. {name}의 모든 창을 닫은 다음 {where} 메뉴에서 다시 시도하세요.',
++      '{name} 브라우저가 열려 있어 로그인 정보를 가져오지 못했습니다. ⌘Q로 {name}을(를) 종료한 다음 {where} 메뉴에서 다시 시도하세요.',
++  'onboarding.logins_busy_bg':
++      '{name} 브라우저가 열려 있어 로그인 정보를 가져오지 못했습니다. 백그라운드 프로세스를 포함해 {name}을(를) 완전히 종료한 다음 {where} 메뉴에서 다시 시도하세요.',
 +  'onboarding.logins_read_failed': '{name}의 로그인 정보를 읽지 못했습니다.',
 +  'onboarding.still_signed_in': '사이트 로그인 상태를 유지했습니다. 가져온 항목: {what}',
 +  'onboarding.history_came_too': '방문 기록과 나머지 항목도 가져왔습니다.',
 +  'onboarding.yandex_passwords':
-+      'Yandex 브라우저는 비밀번호를 자체 키로 잠가 Meridian에서 읽을 수 없습니다. Yandex 브라우저에서 비밀번호를 파일로 저장할 수 있다면 그 파일을 여기에서 가져오세요.',
++      'Yandex Browser가 자체 키로 비밀번호를 보호합니다. 비밀번호를 CSV 파일로 내보낸 다음 해당 프로필에 맞는 파일을 선택하세요.',
 +  'onboarding.skipped_pinned':
 +      {other: '{n}개는 웹페이지가 아닌 chrome:, file: 또는 javascript: 링크라서 가져오지 않았습니다.'},
 +  'onboarding.n_passwords': {other: '비밀번호 {n}개'},
@@ -8870,10 +8876,10 @@ index 0000000000..18ea9d21cc
 +};
 diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
 new file mode 100644
-index 0000000000..84841fd2d9
+index 0000000000..851e16aecc
 --- /dev/null
 +++ b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
-@@ -0,0 +1,1493 @@
+@@ -0,0 +1,1499 @@
 +// Copyright 2026 The Meridian Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -10024,16 +10030,22 @@ index 0000000000..84841fd2d9
 +      'Входы на сайты не перенеслись: ключ «{name} Safe Storage» не ' +
 +          'подходит к данным {name} (он мог смениться). Откройте {name} ' +
 +          'один раз и попробуйте ещё раз: {where}.',
++  // REVIEW-ME: both Russian variants keep this dictionary's «Входы не
++  // перенесены» opening instead of upstream's «Входы на сайты не
++  // перенеслись» — is that the wording you want here?
 +  'onboarding.logins_busy':
-+      'Входы не перенесены: {name} открыт. Закройте все окна {name} и попробуйте снова из {where}.',
++      'Входы не перенесены: {name} открыт. Завершите {name} (⌘Q) и ' +
++          'попробуйте снова из {where}.',
++  'onboarding.logins_busy_bg':
++      'Входы не перенесены: {name} открыт. Полностью закройте {name}, ' +
++          'включая фоновые процессы, и попробуйте снова из {where}.',
 +  'onboarding.logins_read_failed': 'Входы {name} не удалось прочитать.',
 +  'onboarding.still_signed_in':
 +      'Вы по-прежнему вошли на свои сайты (перенесено: {what}).',
 +  'onboarding.history_came_too': 'История и остальное тоже перенеслись.',
 +  'onboarding.yandex_passwords':
-+      'Яндекс Браузер закрывает пароли своим ключом, поэтому Meridian не ' +
-+          'может их прочитать. Если Яндекс Браузер умеет сохранять их в ' +
-+          'файл, этот файл можно импортировать здесь.',
++      'Пароли хранятся отдельно. Экспортируйте их из Яндекс Браузера в ' +
++          'CSV и выберите файл для нужного профиля.',
 +  'onboarding.skipped_pinned':
 +      {one: '{n} закреплённая вкладка не перенеслась: это ссылка chrome:, ' +
 +              'file: или javascript:, а не веб-страница.',
