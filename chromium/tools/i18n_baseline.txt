@@ -7,20 +7,27 @@ chrome/browser/resources/webui_browser/app.html.ts	title	$i18n{appMenuTooltip}
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} {…} Edit Move Delete
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	{…} +URL +Folder {…} {…}
 chrome/browser/resources/webui_browser/bookmarks/bookmark_tree_node.html.ts	text	Edit Move Delete
-chrome/browser/resources/webui_browser/meridian/agent_asks.html.ts	text	Always allow saves: {…}
-chrome/browser/resources/webui_browser/meridian/agent.html.ts	text	{…} Stop
 chrome/browser/resources/webui_browser/meridian/command_bar.html.ts	text	{…} {…} !bang ↵
 chrome/browser/resources/webui_browser/meridian/library.html.ts	text	https://{…}/
-chrome/browser/resources/webui_browser/meridian/mission.html.ts	text	Allow for this session adds: {…}
-chrome/browser/resources/webui_browser/meridian/mission.html.ts	title	Show all subagents
+chrome/browser/resources/webui_browser/meridian/mission.html.ts	text	Allow for this session adds:
 chrome/browser/resources/webui_browser/meridian/passwords.html.ts	text	{…} {…} {…} {…} {…} {…} {…} {…} {…} {…} passwords.google.com/options {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…}
 chrome/browser/resources/webui_browser/meridian/passwords.html.ts	text	Saved in Meridian {…}
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	github.com or notion.so/acme/*
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	placeholder	https://api.example.com/v1
-chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	{…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} {…} Designer tools Measure, check and capture any pag…
-chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	{…} {…} {…} {…} {…} Import from another browser Chrome, Edge, Yandex, Brave, Firefox, Safari and others: bo…
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	{…}에만 저장됩니다. Google 비밀번호 관리자나 다른 기기와 동기화되지 않습니다.
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	Measure, check and capture any page: {…} or the lens button by the address opens them; while they a…
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	Only {…}. They don’t sync to Google
+chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	This frees {…}. {…} won’t work until Meridian prepares it again.
 chrome/browser/resources/webui_browser/meridian/settings.html.ts	text	Только {…}: в Google и на другие
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	{…} clicks, types and moves between apps for you, fast,
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	{…} in any app opens the bar, again hides it.
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	{…} is always at hand
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	{…} is ready
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	{…} with its runtime in {…}
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	Once it’s ready, {…} in any app opens the bar.
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	Press {…} in any app and ask. For one: “Turn on Dark
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	Press {…} now (or the button below)
+chrome/browser/resources/webui_browser/meridian/space_dive.html.ts	text	어느 앱에서든 {…} 단축키를 누르면 입력창이 열리고 다시 누르면 숨겨집니다. 1초 안에 Esc를 두 번 누르면 작업이 중지됩니다.
 chrome/browser/resources/webui_browser/meridian/tab_row.html.ts	text	Opened by {…}
 chrome/browser/resources/webui_browser/meridian/try_claude.html.ts	text	{…} {…} {…} Enter {…} {…} . {…} {…} {…}
 chrome/browser/resources/webui_browser/tab_strip/tab_strip.html.ts	text	{…} $i18n{tooltipNewTab}
