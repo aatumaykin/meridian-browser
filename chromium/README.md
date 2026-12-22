@@ -41,7 +41,7 @@ commit on the `meridian` branch, run `build.sh`, then `export.sh` and commit `pa
 
 The same scripts run in a Linux shell and in Git Bash on Windows (`tools/platform.sh` holds what
 differs). The build is `out/Release/chrome` or `chrome.exe`, with Meridian's own files (ad blocking
-rules, the Workbench page) next to it.
+rules, uBlock Origin, the Workbench page) next to it.
 
 - **Linux** (checked on Ubuntu 24.04): `setup.sh` also installs Chromium's build dependencies and
   asks for `sudo` once. The E2E tests need Node 22 and a display (`xvfb-run -a chromium/tests/run.sh`).
@@ -133,7 +133,7 @@ and process type are blanked first, and so is every stream a crash isn't read fr
 - [x] Settings (⌘,): theme, sidebar left/right, mode, archive time, default browser, Air Traffic Control editor, links to Chromium settings
 - [x] Edit Space Theme, private window theme
 - [x] Home page (new tab): search, feature cards, "Set up for me" presets, tips
-- [x] Ad and tracker blocking: EasyList + EasyPrivacy through Chromium's subresource filter on every site (tools/adblock.sh), toggle in Settings, per-site exceptions in Site settings
+- [x] Ad and tracker blocking: EasyList + EasyPrivacy through Chromium's subresource filter on every site (tools/adblock.sh), and uBlock Origin for YouTube's ads and cosmetic filtering (tools/ublock.sh), one toggle in Settings, per-site exceptions in Site settings
 - [ ] Swipe (Arc disc; needs a check on a real trackpad)
 - [x] MCP server in C++ (`Meridian --mcp-bridge`, 20 browser tools, off/read/ask/full, JS opt-in, activity bar + Stop, Connect Claude Code/Codex)
 - [x] AI: Claude API key (encrypted), Ask panel ⌘J with page context and browser tools, quick answers in ⌘T

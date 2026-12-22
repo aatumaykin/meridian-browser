@@ -1,0 +1,595 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=D0=90=D0=BB=D0=B5=D0=BA=D1=81=D0=B0=D0=BD=D0=B4=D1=80=20?=
+ =?UTF-8?q?=D0=A2=D1=83=D0=BC=D0=B0=D0=B9=D0=BA=D0=B8=D0=BD?=
+ <AATumaykin@tsum.ru>
+Date: Tue, 22 Dec 2026 14:34:32 +0300
+Subject: [PATCH 560/561] Meridian: uBlock Origin ships with the browser for
+ YouTube's ads
+
+EasyList and EasyPrivacy through the subresource filter block what they
+can at the network level; YouTube's ads and what is left on the page
+need cosmetic filtering and scriptlets. uBlock Origin (MV2, from its
+GitHub release, put next to the ruleset by tools/ublock.sh) is loaded
+as a default component extension under its own key while "Block ads and
+trackers" is on, and follows the switch at once. Tests leave it out with
+--meridian-test-no-ublock.
+---
+ chrome/browser/extensions/BUILD.gn            |  2 +
+ .../allowlist.cc                              |  1 +
+ chrome/browser/extensions/component_loader.cc | 35 ++++++++
+ chrome/browser/meridian/BUILD.gn              | 21 +++++
+ chrome/browser/meridian/adblock.cc            | 88 +++++++++++++++++++
+ chrome/browser/meridian/adblock.h             | 41 +++++++++
+ chrome/browser/meridian/adblock_unittest.cc   | 65 ++++++++++++++
+ chrome/browser/meridian/sidebar_handler.cc    | 45 +++++++++-
+ .../webui_browser/meridian/settings_index.ts  |  3 +-
+ .../webui_browser/meridian/strings/en.ts      |  2 +-
+ .../webui_browser/meridian/strings/ru.ts      |  2 +-
+ .../common/extensions/extension_constants.h   |  4 +
+ .../build/win/create_installer_archive.py     | 29 +++---
+ 13 files changed, 320 insertions(+), 18 deletions(-)
+ create mode 100644 chrome/browser/meridian/adblock.cc
+ create mode 100644 chrome/browser/meridian/adblock.h
+ create mode 100644 chrome/browser/meridian/adblock_unittest.cc
+
+diff --git a/chrome/browser/extensions/BUILD.gn b/chrome/browser/extensions/BUILD.gn
+index ad5e007265..7d3d34c09d 100644
+--- a/chrome/browser/extensions/BUILD.gn
++++ b/chrome/browser/extensions/BUILD.gn
+@@ -493,6 +493,7 @@ source_set("extensions") {
+     "//chrome/browser/ui/toolbar",
+   ]
+   deps = [
++    "//chrome/browser/meridian:adblock",
+     "//chrome/browser/meridian:test_switches",
+     "//base",
+     "//chrome/app:command_ids",
+@@ -585,6 +586,7 @@ source_set("extensions") {
+     "//components/bookmarks/managed",
+     "//components/content_settings/core/browser",
+     "//components/content_settings/core/browser:cookie_settings",
++    "//components/content_settings/core/common",
+     "//components/contextual_search:prefs",
+     "//components/contextual_tasks/public",
+     "//components/cookie_config",
+diff --git a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+index 720671265e..122b0b7e79 100644
+--- a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
++++ b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+@@ -44,6 +44,7 @@ bool IsComponentExtensionAllowlisted(const std::string& extension_id) {
+       extension_misc::kContextualTasksExtensionId,
+       extension_misc::kGlicExtensionId,
+       extension_misc::kInAppPaymentsSupportAppId,
++      extension_misc::kMeridianUblockOriginId,
+ #if BUILDFLAG(ENABLE_WEBUI_NTP)
+       extension_misc::kNewTabPageExtensionId,
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
+index e88059b861..5de5e349eb 100644
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -26,12 +26,14 @@
+ #include "build/build_config.h"
+ #include "build/chromeos_buildflags.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+ #include "chrome/browser/extensions/component_extensions_allowlist/allowlist.h"
+ #include "chrome/browser/extensions/component_loader_factory.h"
+ #include "chrome/browser/extensions/component_loader_prefs.h"
+ #include "chrome/browser/extensions/data_deleter.h"
+ #include "chrome/browser/extensions/glic_util.h"
+ #include "chrome/browser/extensions/profile_util.h"
++#include "chrome/browser/meridian/adblock.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/common/channel_info.h"
+ #include "chrome/common/chrome_features.h"
+@@ -45,6 +47,8 @@
+ #include "chrome/grit/contextual_tasks_extension_resources.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/component_updater/component_updater_paths.h"
++#include "components/content_settings/core/browser/host_content_settings_map.h"
++#include "components/content_settings/core/common/content_settings_types.h"
+ #include "components/crx_file/id_util.h"
+ #include "components/omnibox/common/omnibox_features.h"
+ #include "components/prefs/pref_service.h"
+@@ -825,6 +829,37 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+   AddNetworkSpeechSynthesisExtension();
+ #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
++
++  // Meridian: uBlock Origin while "Block ads and trackers" is on (Chromium's
++  // own "Ads" setting). It filters what the subresource filter can't:
++  // YouTube's ads, and what is left on the page (chrome/browser/meridian/
++  // adblock.h).
++  // REVIEW-ME: I create the profile's HostContentSettingsMap during
++  // InitForRegularProfile here (its factory depends on ContentSettingsService
++  // and ExtensionRegistrar, neither under construction) — is that safe on
++  // every start path?
++  if (HostContentSettingsMapFactory::GetForProfile(profile_)
++          ->GetDefaultContentSetting(ContentSettingsType::ADS) ==
++      CONTENT_SETTING_BLOCK) {
++    // The manifest is read where blocking is allowed. The reply comes after
++    // Init() (one synchronous stretch up to the extension system's "ready"),
++    // so Add() loads it at once.
++    // REVIEW-ME: I rely on the read's reply arriving after
++    // ExtensionService::Init() set the system ready, so Add() loads at once
++    // (before that it would wait for a LoadAll() that never comes) — checked
++    // live only on a 159 build; is there a start path where Init() runs
++    // later than the reply?
++    meridian::adblock::UblockOrigin(
++        meridian::adblock::ResourcesDir(),
++        base::BindOnce(
++            [](base::WeakPtr<ComponentLoader> loader,
++               std::optional<meridian::adblock::BundledExtension> ublock) {
++              if (loader && ublock) {
++                loader->Add(std::move(ublock->manifest), ublock->path);
++              }
++            },
++            weak_factory_.GetWeakPtr()));
++  }
+ }
+ 
+ void ComponentLoader::
+diff --git a/chrome/browser/meridian/BUILD.gn b/chrome/browser/meridian/BUILD.gn
+index 1ffa18d98c..c104b9f23e 100644
+--- a/chrome/browser/meridian/BUILD.gn
++++ b/chrome/browser/meridian/BUILD.gn
+@@ -99,6 +99,19 @@ source_set("test_switches") {
+   ]
+ }
+ 
++# uBlock Origin as it ships with Meridian (adblock.h). A leaf: the loader of
++# the default component extensions (chrome/browser/extensions) uses it.
++source_set("adblock") {
++  sources = [
++    "adblock.cc",
++    "adblock.h",
++  ]
++  public_deps = [
++    ":test_switches",
++    "//base",
++  ]
++}
++
+ # What agents' input needs from Chromium's file chooser and context menu
+ # code (agent/agent_input.h): no browser deps.
+ source_set("agent_input") {
+@@ -669,6 +682,9 @@ source_set("meridian") {
+     "//url",
+   ]
+   deps = [
++    ":adblock",
++    "//chrome/browser/extensions",
++    "//chrome/common/extensions:extensions",
+     "//components/permissions",
+     ":agent_server",
+     ":agent_socket_path",
+@@ -774,6 +790,7 @@ import("//testing/test.gni")
+ # out/Release/meridian_unittests
+ test("meridian_unittests") {
+   sources = [
++    "adblock_unittest.cc",
+     "arc_import_unittest.cc",
+     "arc_login_rows_unittest.cc",
+     "archive_service_unittest.cc",
+@@ -831,6 +848,7 @@ test("meridian_unittests") {
+     "workbench/term_images_unittest.cc",
+   ]
+   deps = [
++    ":adblock",
+     ":agent_cli",
+     ":agent_input",
+     ":agent_steps",
+@@ -854,7 +872,10 @@ test("meridian_unittests") {
+     "//base/test:run_all_unittests",
+     "//components/password_manager/core/browser/password_store:password_store_interface",
+     "//base/test:test_support",
++    "//chrome/common/extensions:extensions",
++    "//components/crx_file",
+     "//components/sessions",
++    "//extensions/common",
+     "//net",
+     "//sql",
+     "//testing/gmock",
+diff --git a/chrome/browser/meridian/adblock.cc b/chrome/browser/meridian/adblock.cc
+new file mode 100644
+index 0000000000..a5d1ba7a87
+--- /dev/null
++++ b/chrome/browser/meridian/adblock.cc
+@@ -0,0 +1,88 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/meridian/adblock.h"
++
++#include <string>
++#include <utility>
++
++#include "base/files/file_util.h"
++#include "base/json/json_reader.h"
++#include "base/path_service.h"
++#include "base/task/thread_pool.h"
++#include "build/build_config.h"
++#include "chrome/browser/meridian/test_switches.h"
++
++#if BUILDFLAG(IS_MAC)
++#include "base/apple/bundle_locations.h"
++#endif
++
++namespace meridian::adblock {
++
++namespace {
++
++constexpr base::FilePath::CharType kUblockOriginDir[] =
++    FILE_PATH_LITERAL("ublock");
++constexpr char kManifest[] = "manifest.json";
++
++// The public half of a key pair made for Meridian's uBlock Origin. The
++// extension's ID comes from it, so the ID is the same in every profile and
++// every build. The private half was destroyed: the extension is never packed
++// as a .crx, the only thing it would sign.
++constexpr char kUblockOriginKey[] =
++    "-----BEGIN PUBLIC KEY-----\n"
++    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk2K54LLxWzh6y5HIzEUD\n"
++    "o1E+2jVM56vY/1RmcRNcFM2C1qO/rLv+/Ix8eWu2mK9bX0HLlG6cXMoxtxdU/0YC\n"
++    "mpz8Ypk2fGKoio75OQ2ZJnG7Xv4FvuEV3Uy/qbPYyNl1A3trMYER07moSgcRDM6Y\n"
++    "ai0/lZhJcfKl+StV/hw1BJVGMwvDC/CPcEt7CmstT6XYHARp/RNfyTz62j3gtNm7\n"
++    "hjxBuLelOtOUfw4vcNzkSXqI5PaSh0IArbsYfAKNS5FZF42mkpD9mg9f2rO6hQjX\n"
++    "i56O4mEnhxvv61I85qlGgBqAQNVdVjcbO6JTb5/fPpRzRT8N1k9EKwb39eDAJHHy\n"
++    "YwIDAQAB\n"
++    "-----END PUBLIC KEY-----";
++
++// Once, at a profile's start or when the switch is turned on.
++std::optional<BundledExtension> ReadUblockOrigin(
++    const base::FilePath& resources_dir) {
++  // A test leaves it out: its profiles would each fetch the filter lists.
++  if (HasTestSwitch("meridian-test-no-ublock")) {
++    return std::nullopt;
++  }
++  const base::FilePath path = resources_dir.Append(kUblockOriginDir);
++  std::string text;
++  if (!base::ReadFileToString(path.AppendASCII(kManifest), &text)) {
++    return std::nullopt;
++  }
++  std::optional<base::DictValue> manifest = base::JSONReader::ReadDict(
++      text, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
++  if (!manifest) {
++    return std::nullopt;
++  }
++  manifest->Set("key", kUblockOriginKey);
++  return BundledExtension{path, std::move(*manifest)};
++}
++
++}  // namespace
++
++base::FilePath ResourcesDir() {
++#if BUILDFLAG(IS_MAC)
++  return base::apple::OuterBundlePath().AppendASCII("Contents/Resources");
++#else
++  // Beside the browser's code, as the ad blocking rules are: next to the
++  // executable in a build, in the version's folder of an installed copy on
++  // Windows.
++  base::FilePath module_dir;
++  base::PathService::Get(base::DIR_MODULE, &module_dir);
++  return module_dir;
++#endif
++}
++
++void UblockOrigin(
++    const base::FilePath& resources_dir,
++    base::OnceCallback<void(std::optional<BundledExtension>)> callback) {
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++      base::BindOnce(&ReadUblockOrigin, resources_dir), std::move(callback));
++}
++
++}  // namespace meridian::adblock
+diff --git a/chrome/browser/meridian/adblock.h b/chrome/browser/meridian/adblock.h
+new file mode 100644
+index 0000000000..8349c85a55
+--- /dev/null
++++ b/chrome/browser/meridian/adblock.h
+@@ -0,0 +1,41 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_MERIDIAN_ADBLOCK_H_
++#define CHROME_BROWSER_MERIDIAN_ADBLOCK_H_
++
++#include <optional>
++
++#include "base/files/file_path.h"
++#include "base/functional/callback.h"
++#include "base/values.h"
++
++namespace meridian::adblock {
++
++// An extension as the ComponentLoader takes it: its folder in the app and
++// the manifest it is loaded from.
++struct BundledExtension {
++  base::FilePath path;
++  base::DictValue manifest;
++};
++
++// The folder of the build's own files (the ad blocking rules, uBlock Origin,
++// the Workbench page): inside the app bundle on macOS, next to the
++// executable elsewhere.
++base::FilePath ResourcesDir();
++
++// uBlock Origin (tools/ublock.sh) as the ComponentLoader takes it: the folder
++// under `resources_dir` and its manifest with the key that gives it its ID
++// (extension_misc::kMeridianUblockOriginId), the same in every profile.
++// Nothing when the build has no such folder (a development build without
++// build.sh's step) or a test leaves it out (--meridian-test-no-ublock).
++// The manifest is read where blocking is allowed; `callback` runs on the
++// calling sequence.
++void UblockOrigin(const base::FilePath& resources_dir,
++                  base::OnceCallback<void(std::optional<BundledExtension>)>
++                      callback);
++
++}  // namespace meridian::adblock
++
++#endif  // CHROME_BROWSER_MERIDIAN_ADBLOCK_H_
+diff --git a/chrome/browser/meridian/adblock_unittest.cc b/chrome/browser/meridian/adblock_unittest.cc
+new file mode 100644
+index 0000000000..136a10f796
+--- /dev/null
++++ b/chrome/browser/meridian/adblock_unittest.cc
+@@ -0,0 +1,65 @@
++// Copyright 2026 The Meridian Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/meridian/adblock.h"
++
++#include <string>
++
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
++#include "base/functional/bind.h"
++#include "base/run_loop.h"
++#include "base/test/task_environment.h"
++#include "base/values.h"
++#include "chrome/common/extensions/extension_constants.h"
++#include "components/crx_file/id_util.h"
++#include "extensions/common/extension.h"
++#include "testing/gtest/include/gtest/gtest.h"
++
++namespace meridian::adblock {
++
++// The key in the manifest decides the extension's ID, and the component
++// extensions' allowlist (chrome/browser/extensions) carries that ID: a key
++// that changes here without the allowlist is an extension that never loads.
++TEST(AdblockTest, UblockOriginHasTheKeyTheAllowlistKnows) {
++  base::test::TaskEnvironment env;
++  base::ScopedTempDir temp;
++  ASSERT_TRUE(temp.CreateUniqueTempDir());
++  const auto read = [&]() {
++    std::optional<BundledExtension> extension;
++    base::RunLoop run_loop;
++    UblockOrigin(
++        temp.GetPath(),
++        base::BindOnce(
++            [](std::optional<BundledExtension>* out, base::RunLoop* run_loop,
++               std::optional<BundledExtension> result) {
++              *out = std::move(result);
++              run_loop->Quit();
++            },
++            &extension, &run_loop));
++    run_loop.Run();
++    return extension;
++  };
++  // No folder: a development build.
++  EXPECT_FALSE(read().has_value());
++  const base::FilePath path = temp.GetPath().AppendASCII("ublock");
++  ASSERT_TRUE(base::CreateDirectory(path));
++  // A folder without a manifest.
++  EXPECT_FALSE(read().has_value());
++  ASSERT_TRUE(base::WriteFile(
++      path.AppendASCII("manifest.json"),
++      R"({"name": "uBlock Origin", "version": "1.0", "manifest_version": 2})"));
++
++  std::optional<BundledExtension> extension = read();
++  ASSERT_TRUE(extension);
++  EXPECT_EQ(extension->path, path);
++  const std::string* key = extension->manifest.FindString("key");
++  ASSERT_TRUE(key);
++  std::string key_bytes;
++  ASSERT_TRUE(extensions::Extension::ParsePEMKeyBytes(*key, &key_bytes));
++  EXPECT_EQ(crx_file::id_util::GenerateId(key_bytes),
++            extension_misc::kMeridianUblockOriginId);
++}
++
++}  // namespace meridian::adblock
+diff --git a/chrome/browser/meridian/sidebar_handler.cc b/chrome/browser/meridian/sidebar_handler.cc
+index 8e7f1a8b3b..cb9a10e9ff 100644
+--- a/chrome/browser/meridian/sidebar_handler.cc
++++ b/chrome/browser/meridian/sidebar_handler.cc
+@@ -25,6 +25,7 @@
+ #include "base/command_line.h"
+ #include "base/path_service.h"
+ #include "chrome/common/chrome_paths.h"
++#include "chrome/common/extensions/extension_constants.h"
+ #include "base/i18n/rtl.h"
+ #include "base/no_destructor.h"
+ #include "base/scoped_observation.h"
+@@ -67,6 +68,7 @@
+ #include "chrome/browser/meridian/haptics.h"
+ #include "chrome/browser/meridian/toolkit/toolkit_menu.h"
+ #include "chrome/browser/meridian/toolkit/toolkit_tab_helper.h"
++#include "chrome/browser/meridian/adblock.h"
+ #include "chrome/browser/meridian/agent/agent_cli.h"
+ #include "chrome/browser/meridian/currency_rates.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+@@ -128,6 +130,7 @@
+ #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
+ #include "chrome/browser/meridian/tab_data.h"
+ #include "chrome/browser/meridian/site_control.h"
++#include "chrome/browser/extensions/component_loader.h"
+ #include "chrome/browser/extensions/extension_service.h"
+ #include "chrome/browser/extensions/updater/extension_updater.h"
+ #include "extensions/browser/disable_reason.h"
+@@ -3963,6 +3966,45 @@ void SidebarHandler::GetSettings(GetSettingsCallback callback) {
+       std::move(callback), std::move(settings)));
+ }
+ 
++namespace {
++
++// uBlock Origin follows the switch at once. On: it comes into the session
++// the way it does at a start, through the ComponentLoader
++// (chrome/browser/extensions/component_loader.cc). Off: it is taken out
++// again: a component extension can't be disabled (Chromium's management
++// policy leaves component extensions alone), only unloaded.
++void SetUblockOriginEnabled(Profile* profile, bool enabled) {
++  extensions::ComponentLoader* loader =
++      extensions::ComponentLoader::Get(profile);
++  const std::string id = extension_misc::kMeridianUblockOriginId;
++  if (!enabled) {
++    loader->Remove(id);  // Nothing to do when it isn't in this session.
++    return;
++  }
++  if (loader->Exists(id)) {
++    return;  // Already in this session.
++  }
++  // Its manifest is read where blocking is allowed, and Add() then loads it at
++  // once, enabled. A switch turned off meanwhile is obeyed.
++  meridian::adblock::UblockOrigin(
++      meridian::adblock::ResourcesDir(),
++      base::BindOnce(
++          [](base::WeakPtr<Profile> profile,
++             std::optional<meridian::adblock::BundledExtension> ublock) {
++            if (profile && ublock &&
++                HostContentSettingsMapFactory::GetForProfile(profile.get())
++                        ->GetDefaultContentSetting(
++                            ContentSettingsType::ADS) ==
++                    CONTENT_SETTING_BLOCK) {
++              extensions::ComponentLoader::Get(profile.get())
++                  ->Add(std::move(ublock->manifest), ublock->path);
++            }
++          },
++          profile->GetWeakPtr()));
++}
++
++}  // namespace
++
+ void SidebarHandler::SetSettings(mojom::SettingsPtr settings) {
+   PrefService* prefs = browser_->GetProfile()->GetPrefs();
+   const std::string& mode = settings->mode;
+@@ -4085,11 +4127,12 @@ void SidebarHandler::SetSettings(mojom::SettingsPtr settings) {
+                      ShortenText(base::UTF16ToUTF8(name), 40));
+   }
+   // Chromium's own "Ads" site setting: blocked means filtered (per-site
+-  // exceptions stay as the person set them).
++  // exceptions stay as the person set them). uBlock Origin follows it too.
+   HostContentSettingsMapFactory::GetForProfile(browser_->GetProfile())
+       ->SetDefaultContentSetting(
+           ContentSettingsType::ADS,
+           settings->adblock ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ALLOW);
++  SetUblockOriginEnabled(browser_->GetProfile(), settings->adblock);
+   if (settings->atc) {
+     if (std::optional<base::DictValue> atc =
+             SanitizeAtc(AtcFromMojo(*settings->atc))) {
+diff --git a/chrome/browser/resources/webui_browser/meridian/settings_index.ts b/chrome/browser/resources/webui_browser/meridian/settings_index.ts
+index 496ff5094d..33a183955d 100644
+--- a/chrome/browser/resources/webui_browser/meridian/settings_index.ts
++++ b/chrome/browser/resources/webui_browser/meridian/settings_index.ts
+@@ -138,7 +138,8 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
+     ['little window', 'default space', 'маленькое окно']),
+ 
+   o('adblock', 'advanced', 'settings.idx_adblock', 'settings.block_ads',
+-    ['adblock', 'ad blocker', 'privacy', 'реклама', 'трекеры']),
++    ['adblock', 'ad blocker', 'privacy', 'youtube ads', 'ublock', 'реклама',
++     'трекеры']),
+   o('cookie-banners', 'advanced', 'settings.idx_cookie_banners',
+     'settings.hide_cookie_banners',
+     ['cookies', 'consent', 'gdpr', 'popup', 'куки', 'баннеры']),
+diff --git a/chrome/browser/resources/webui_browser/meridian/strings/en.ts b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
+index b5eb9220f2..11adbe02ff 100644
+--- a/chrome/browser/resources/webui_browser/meridian/strings/en.ts
++++ b/chrome/browser/resources/webui_browser/meridian/strings/en.ts
+@@ -434,7 +434,7 @@ export const en: Record<string, Entry> = {
+   'settings.privacy': 'Privacy',
+   'settings.block_ads': 'Block ads and trackers',
+   'settings.block_ads_desc':
+-      'EasyList and EasyPrivacy, on every site. To allow a site, open its controls with the sliders in the address bar.',
++      'EasyList and EasyPrivacy on every site, plus uBlock Origin for YouTube ads and what is left on the page. To allow a site, open its controls with the sliders in the address bar or click uBlock Origin’s button.',
+   'settings.hide_cookie_banners': 'Hide cookie banners',
+   'settings.hide_cookie_banners_desc':
+       'Cookie notices are hidden with the EasyList Cookie List, updated every few days.',
+diff --git a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
+index 88614e334b..72ed103ec5 100644
+--- a/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
++++ b/chrome/browser/resources/webui_browser/meridian/strings/ru.ts
+@@ -436,7 +436,7 @@ export const ru: Record<string, Entry> = {
+   'settings.privacy': 'Приватность',
+   'settings.block_ads': 'Блокировать рекламу и трекеры',
+   'settings.block_ads_desc':
+-      'EasyList и EasyPrivacy на каждом сайте. Разрешить сайт можно в его настройках — ползунки в строке адреса.',
++      'EasyList и EasyPrivacy на каждом сайте, плюс uBlock Origin для рекламы YouTube и того, что осталось на странице. Разрешить сайт можно в его настройках — ползунки в строке адреса — или кнопкой uBlock Origin.',
+   'settings.hide_cookie_banners': 'Прятать баннеры кук',
+   'settings.hide_cookie_banners_desc':
+       'Уведомления о куки скрываются EasyList Cookie List, обновляется раз в несколько дней.',
+diff --git a/chrome/common/extensions/extension_constants.h b/chrome/common/extensions/extension_constants.h
+index 2520cf52e4..792d26c086 100644
+--- a/chrome/common/extensions/extension_constants.h
++++ b/chrome/common/extensions/extension_constants.h
+@@ -184,6 +184,10 @@ inline constexpr char kComponentUpdaterTTSEngineExtensionId[] =
+     "gjjabgpgjpampikjhjpfhneeoapjbjaf";
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+ 
++// Meridian's uBlock Origin (chrome/browser/meridian/adblock.h).
++inline constexpr char kMeridianUblockOriginId[] =
++    "mlndkfmmnpmfoklnlbggeighnbihlaco";
++
+ // The states that an app can be in, as reported by chrome.app.installState
+ // and chrome.app.runningState.
+ inline constexpr char kAppStateNotInstalled[] = "not_installed";
+diff --git a/chrome/tools/build/win/create_installer_archive.py b/chrome/tools/build/win/create_installer_archive.py
+index 6f97c500fa..f9830fed00 100755
+--- a/chrome/tools/build/win/create_installer_archive.py
++++ b/chrome/tools/build/win/create_installer_archive.py
+@@ -741,9 +741,9 @@ def main(options):
+     )
+ 
+     # Meridian: its own data files, made by chromium/build.sh after the build
+-    # (ad blocking rules, the Workbench page), go beside chrome.dll. They are
+-    # inputs of the archive like the rest, so it is made again when they
+-    # change.
++    # (ad blocking rules, the Workbench page, uBlock Origin), go beside
++    # chrome.dll. They are inputs of the archive like the rest, so it is made
++    # again when they change.
+     meridian_version_dir = os.path.join(
+         staging_dir, CHROME_DIR, current_version
+     )
+@@ -751,17 +751,18 @@ def main(options):
+     if os.path.exists(meridian_rules):
+         shutil.copy(meridian_rules, meridian_version_dir)
+         g_archive_inputs.append(meridian_rules)
+-    meridian_workbench = os.path.join(options.build_dir, 'workbench')
+-    for root, _, files in os.walk(meridian_workbench):
+-        dst = os.path.join(
+-            meridian_version_dir,
+-            'workbench',
+-            os.path.relpath(root, meridian_workbench),
+-        )
+-        os.makedirs(dst, exist_ok=True)
+-        for name in files:
+-            shutil.copy(os.path.join(root, name), dst)
+-            g_archive_inputs.append(os.path.join(root, name))
++    for meridian_folder in ('workbench', 'ublock'):
++        meridian_dir = os.path.join(options.build_dir, meridian_folder)
++        for root, _, files in os.walk(meridian_dir):
++            dst = os.path.join(
++                meridian_version_dir,
++                meridian_folder,
++                os.path.relpath(root, meridian_dir),
++            )
++            os.makedirs(dst, exist_ok=True)
++            for name in files:
++                shutil.copy(os.path.join(root, name), dst)
++                g_archive_inputs.append(os.path.join(root, name))
+ 
+     if options.component_build == '1':
+         DoComponentBuildTasks(

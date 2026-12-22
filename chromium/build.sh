@@ -24,6 +24,8 @@ RES="$(meridian_resources "$DIR/src/out/Release")"
 # Ad blocking rules: fetched again when missing or older than a week.
 RULES="$RES/meridian_adblock.dat"
 if [ -z "$(find "$RULES" -mtime -7 2>/dev/null)" ]; then "$HERE/tools/adblock.sh"; fi
+# uBlock Origin (YouTube's ads, cosmetic filtering): the version tools/ublock.sh pins; it checks itself.
+"$HERE/tools/ublock.sh"
 # The Workbench page, Monaco and xterm (chrome://workbench serves them from here).
 "$HERE/tools/workbench_assets.sh" "$RES/workbench"
 # Space Dive: the sidecar's sources and prepare.sh (the runtime and the model download on first use).

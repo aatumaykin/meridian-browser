@@ -3,10 +3,10 @@
 #   Meridian-<version>-win-<arch>-setup.exe   installs for the current user, no administrator
 #   SHA256SUMS-win.txt, SHA256SUMS-win.txt.sig   what the in-app updater checks it against
 #   Meridian-win.exe                          the same installer for the site's download button
-# It is Chromium's own installer (mini_installer) with Meridian's ad blocking rules and Workbench
-# page inside: it puts Meridian in %LOCALAPPDATA%\Meridian Browser\Application, adds the Start menu
-# and desktop shortcuts and the entry in Windows's list of apps, and a newer one installs over an
-# older one. Not signed yet: Windows SmartScreen warns on the first run.
+# It is Chromium's own installer (mini_installer) with Meridian's ad blocking rules, uBlock Origin
+# and Workbench page inside: it puts Meridian in %LOCALAPPDATA%\Meridian Browser\Application, adds the
+# Start menu and desktop shortcuts and the entry in Windows's list of apps, and a newer one installs
+# over an older one. Not signed yet: Windows SmartScreen warns on the first run.
 #   chromium/package_win.sh
 set -euo pipefail
 DIR="${CHROMIUM_DIR:-$HOME/repos/chromium}"

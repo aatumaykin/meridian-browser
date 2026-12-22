@@ -207,6 +207,12 @@ function inUse(p) {
 }
 // For harness_clean.test.mjs: a folder this process removes on its way out, as launch()'s are.
 export const _trackForTest = (dir) => leftovers.add(dir);
+// For ublock.test.mjs: a target page() doesn't reach (an extension's background page), over its
+// own CDP connection.
+export const _targetForTest = async (url) => {
+  const c = await new Cdp(url).open();
+  return { eval: (expr) => evalUi(c, expr), get closed() { return !!c.closed; }, close: () => c.close() };
+};
 // Once per test file (each file is its own process): what earlier killed runs left.
 if (!process.env.MERIDIAN_KEEP_TEMP) cleanAbandoned();
 
@@ -279,6 +285,10 @@ export async function launch(urls = [], { profile: keep, args = [], firstRun = f
     ...(firstRun ? [] : ['--no-first-run']), '--no-default-browser-check', '--window-size=1280,860',
     // «Кто вы?» in the first-run tour only for the tests that ask for it (--meridian-test-who).
     ...(args.includes('--meridian-test-who') ? [] : ['--meridian-test-no-who']),
+    // No uBlock Origin unless the test asks for it (--meridian-test-ublock): every test's fresh
+    // profile would otherwise carry an extension it knows nothing about (the Extensions row,
+    // startup).
+    ...(args.includes('--meridian-test-ublock') ? [] : ['--meridian-test-no-ublock']),
     // Keep drawing when the window is covered or the display sleeps (input waits for frames).
     ...(realFrames ? [] : ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']),
     // Frames on a timer, not the display's: with the screen locked macOS stops the display link, and
