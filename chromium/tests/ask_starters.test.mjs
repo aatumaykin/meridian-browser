@@ -49,7 +49,11 @@ test('Ask opens with suggestions; one click makes a Boost, explains it and can u
     await b.waitFor(`${SB}.querySelectorAll('meridian-tab-row').length === 1`);
     await b.eval(`app.$.tabstrip.handler_.getSettings().then(({settings}) => app.$.tabstrip.handler_.setSettings({...settings, aiProvider: 'claude-code', aiConsent: 'always'}))`);
     await b.eval(`app.$.ask.toggle()`);
-    await b.waitFor(`!!${starter('focus')}`);
+    // The harness pins the UI's language, and Chromium opens http://(en-us)/ as a startup tab that
+    // launch() closes (harness.mjs): the panel asks for its site twice in a row, and GetBoost's
+    // replies wait for the local agents' detection, so the panel names the page once the newest
+    // reply lands (ask.ts refreshHost_).
+    await b.waitFor(`${starter('focus')}?.textContent.includes('127.0.0.1')`);
     assert.match(await b.eval(`${starter('focus')}.textContent`), /127\.0\.0\.1/);
     for (const k of ['look', 'tune', 'setup']) assert.ok(await b.eval(`!!${starter(k)}`), k);
 

@@ -445,7 +445,8 @@ test('Yandex import applies profile and category choices and reports unreadable 
       await b.click(choice(name));
       await b.waitFor(`!${OB}.getElementById('next').disabled`);
     }
-    assert.deepEqual(await stats(b), ['1 profile']);
+    // The fork keeps every import row (patch 1021): bookmarks stay, as 0.
+    assert.deepEqual(await stats(b), ['1 profile', '0 bookmarks']);
     await b.click(`${OB}.getElementById('next')`);
     await b.waitFor(`${OB}.textContent.includes('Could not read 1 session')`);
     const state = await b.eval(`${H}.getState().then(({state}) => state)`);
